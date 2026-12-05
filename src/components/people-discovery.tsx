@@ -54,9 +54,9 @@ export async function PeopleDiscovery({
       .gte("occurred_at",new Date(Date.now()-120*86_400_000).toISOString())
       .order("occurred_at",{ascending:false}).limit(360),
   ]) : [
-    {data:[] as PublicGoal[],error:null},
-    {data:[] as PublicProof[],error:null},
-    {data:[] as PublicRecord[],error:null},
+    {data:[] as (PublicGoal & {owner_id:string})[],error:null},
+    {data:[] as (PublicProof & {owner_id:string})[],error:null},
+    {data:[] as (PublicRecord & {author_id:string})[],error:null},
   ];
 
   const incomplete = Boolean(goalsResult.error || proofsResult.error || recordsResult.error || viewerGoalsResult.error);
@@ -145,7 +145,7 @@ export async function PeopleDiscovery({
           <p className="people-card-headline">{profile.headline || profile.bio ||
             (en?"Explore this person's profile.":"프로필에서 어떤 일을 하는지 확인해 보세요.")}</p>
           <div className="people-card-tags">
-            {(profile.primary_domains??[]).slice(0,3).map(tag=><span key={tag}>{tag.toUpperCase()}</span>)}
+            {(profile.primary_domains??[]).slice(0,3).map((tag:string)=><span key={tag}>{tag.toUpperCase()}</span>)}
           </div>
           <div className="people-card-evidence">
             <div className="people-card-evidence-head">
