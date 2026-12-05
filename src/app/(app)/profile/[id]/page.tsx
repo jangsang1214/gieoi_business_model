@@ -11,7 +11,7 @@ import { ReportButton } from "@/components/report-button";
 import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileAvatar } from "@/components/profile-avatar";
 
-export default async function PublicProfile({params}:{params:Promise<{id:string}>}) {
+export default async function PublicProfile({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{from?:string}>}) {
   const {id}=await params;
   const {supabase,userId}=await requireUser();
   if(id===userId) redirect("/profile");
@@ -58,7 +58,7 @@ export default async function PublicProfile({params}:{params:Promise<{id:string}
     </section>},
   ];
   return <>
-    <ActivityViewTracker userId={userId} type="profile_view" id={id}/>
+    <ActivityViewTracker userId={userId} type="profile_view" id={id} source={(await searchParams).from==="people"?"people_discovery":"detail"}/>
     <header className="profile-v2-head">
       <div className="profile-v2-main">
         <ProfileAvatar userId={profile.avatar_url ? id : null} name={profile.display_name} size="xl" version={profile.avatar_url}/>

@@ -8,11 +8,12 @@ import { getLocale } from "@/lib/i18n-server";
 import { messagesFor } from "@/lib/i18n";
 import { personDiscoveryReason } from "@/lib/person-discovery-reason";
 import { PeopleDiscovery } from "@/components/people-discovery";
+import { normalizePeopleView } from "@/lib/people-discovery-feedback";
 
 const domains = ["business","workout","create","study","career","lifestyle"] as const;
 const kinds = ["record","proof","goal","team","person"] as const;
 type Kind = (typeof kinds)[number];
-type FilterParams = { q?: string; domain?: string; kind?: string; sort?: string; page?: string };
+type FilterParams = { q?: string; domain?: string; kind?: string; sort?: string; page?: string; view?: string };
 type DiscoveryItem = {
   id:string; kind:Kind; domain:string; date:string;
   title?:string|null; body?:string|null; media?:unknown;
@@ -30,6 +31,7 @@ function exploreHref(filters: FilterParams) {
   if(filters.kind) params.set("kind",filters.kind);
   if(filters.sort && filters.sort !== "relevant") params.set("sort",filters.sort);
   if(filters.page && filters.page !== "1") params.set("page",filters.page);
+  if(filters.kind==="person" && (filters.view==="saved"||filters.view==="hidden")) params.set("view",filters.view);
   const query=params.toString();
   return query ? `/explore?${query}` : "/explore";
 }
@@ -55,6 +57,7 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
   const domain=domains.includes(params.domain as typeof domains[number]) ? String(params.domain) : "";
   const kind=kinds.includes(params.kind as Kind) ? params.kind as Kind : "";
   const sort=params.sort==="recent" ? "recent" : "relevant";
+  const view=normalizePeopleView(params.view);
   const page=Math.max(1,Math.min(50,Number.parseInt(params.page||"1",10)||1));
   const pattern=`%${q}%`;
   const recordLimit=sizes.record, proofLimit=sizes.proof, goalLimit=sizes.goal, teamLimit=sizes.team, personLimit=sizes.person;
@@ -97,7 +100,7 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
 
   // People should appear on first discovery visit, not only after a search.
   const wantPeople=!kind; // Dedicated evidence-based People mode renders below.
-  const [recordsResult,proofsResult,goalsResult,teamsResult,peopleResult,settingsResult,followingResult]=await Promise.all([
+  const [recordsResult,proofsResult,goalsResult,teamsResult,peopleResult,settingsResult,followingResult,feedbackResult]=await Promise.all([
     kind && kind!=="record" ? Promise.resolve({data:[] as any[],error:null}) : recordsQuery,
     kind && kind!=="proof" ? Promise.resolve({data:[] as any[],error:null}) : proofsQuery,
     kind && kind!=="goal" ? Promise.resolve({data:[] as any[],error:null}) : goalsQuery,
@@ -105,14 +108,21 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
     wantPeople ? peopleQuery : Promise.resolve({data:[] as any[],error:null}),
     supabase.from("profiles").select("primary_domains,open_to").eq("id",userId).maybeSingle(),
     supabase.from("follows").select("following_id").eq("follower_id",userId),
+    (wantPeople || kind==="person") ? supabase.from("recommendation_feedback")
+      .select("target_id,state").eq("user_id",userId).eq("target_type","profile").limit(500)
+      : Promise.resolve({data:[] as {target_id:string;state:string}[],error:null}),
   ]);
 
-  const errors=[recordsResult.error,proofsResult.error,goalsResult.error,teamsResult.error,peopleResult.error].filter(Boolean);
+  const errors=[recordsResult.error,proofsResult.error,goalsResult.error,teamsResult.error,peopleResult.error,feedbackResult.error].filter(Boolean);
   const records=(recordsResult.data||[]).slice(0,recordLimit);
   const proofs=(proofsResult.data||[]).slice(0,proofLimit);
   const goals=(goalsResult.data||[]).slice(0,goalLimit);
   const teams=(teamsResult.data||[]).slice(0,teamLimit);
-  const people=(peopleResult.data||[]).slice(0,personLimit);
+  const personFeedback = (feedbackResult.data||[])
+    .filter((row:any)=>row.state==="saved" || row.state==="dismissed")
+    .map((row:any)=>({target_id:String(row.target_id),state:row.state as "saved" | "dismissed"}));
+  const hiddenIds = new Set(personFeedback.filter(row=>row.state==="dismissed").map(row=>row.target_id));
+  const people=(feedbackResult.error ? [] : (peopleResult.data||[])).filter((person:any)=>!hiddenIds.has(person.id)).slice(0,personLimit);
   const hasMore=(recordsResult.data?.length||0)>recordLimit || (proofsResult.data?.length||0)>proofLimit
     || (goalsResult.data?.length||0)>goalLimit || (teamsResult.data?.length||0)>teamLimit
     || (peopleResult.data?.length||0)>personLimit;
@@ -213,9 +223,10 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
     </Link>}
     <DiscoveryTracker userId={userId}/>
     {errors.length>0 && <div className="explore-error-v16" role="alert">{en ? "Some results could not be loaded. Please try again." : "일부 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}</div>}
-    {kind==="person" ? <PeopleDiscovery supabase={supabase} userId={userId} locale={locale}
+    {kind==="person" ? feedbackResult.error ? <div role="alert" className="explore-error-v16">{en ? "Your recommendation preferences could not be loaded. Try again." : "추천 설정을 불러오지 못해 인물 목록을 표시하지 않았어요. 다시 시도해 주세요."}</div> : <PeopleDiscovery supabase={supabase} userId={userId} locale={locale}
       domain={domain} q={q} sort={sort} page={page}
-      viewerDomains={[...interested]} viewerOpenTo={viewerOpenTo} followedIds={followed}/>
+      viewerDomains={[...interested]} viewerOpenTo={viewerOpenTo} followedIds={followed}
+      view={view} feedback={personFeedback}/>
       : items.length ? <div className="discovery-grid-v8 discovery-grid-v16">
       {items.map(item=>{
         const hasMedia=Array.isArray(item.media)&&item.media.length>0;

@@ -54,3 +54,16 @@
 .people-discovery-entry strong{flex:1;min-width:0;font-size:12px;font-weight:650;line-height:1.55}
 .people-discovery-entry span:last-child{font-size:18px}
 @media(max-width:680px){.people-discovery-entry{padding:15px;gap:10px;flex-wrap:wrap}.people-discovery-entry span:first-child{width:100%}}
+
+/* People Discovery preferences — saved, hidden, restored. */
+.people-discovery-views{display:flex;gap:8px;align-items:center;margin:0 0 22px;padding:3px 0;overflow-x:auto}
+.people-discovery-views a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 17px;border:1px solid var(--pg-line,#3b3b36);border-radius:11px;background:transparent;color:var(--pg-muted,#aaa);font-size:12px;font-weight:600;white-space:nowrap;flex:0 0 auto}
+.people-discovery-views a:hover{color:var(--pg-text,#f0eee7);border-color:var(--pg-muted,#898b82)}
+.people-discovery-views a.active{background:var(--pg-white,#eeeae0);color:#171812;border-color:var(--pg-white,#eeeae0)}
+.people-discovery-card .recommendation-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;margin-top:9px;flex-wrap:wrap}
+.people-discovery-card .recommendation-actions button{min-height:37px;padding:8px 12px;border:1px solid var(--pg-line,#46483e);border-radius:8px;background:transparent;color:var(--pg-muted,#aaa);font-size:11px;font-weight:600}
+.people-discovery-card .recommendation-actions button.saved{color:var(--pg-text,#f0eee7);border-color:var(--pg-muted,#aaa)}
+.people-discovery-card .recommendation-actions button:hover{border-color:var(--pg-text,#eee);color:var(--pg-text,#eee)}
+.people-discovery-card .recommendation-actions .error{flex-basis:100%;font-size:11px}
+.people-discovery-v1 .people-tracking-note{color:var(--pg-muted,#999);font-size:11px;line-height:1.7;margin:13px 0 0}
+@media(max-width:680px){.people-discovery-views a{min-height:44px;flex:1}.people-discovery-card .recommendation-actions button{min-height:44px}}
