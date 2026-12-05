@@ -206,6 +206,11 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
       </div>
     </div>
 
+    {!kind && <Link href="/explore?kind=person" className="people-discovery-entry">
+      <span>PEOPLE DISCOVERY</span>
+      <strong>{en ? "Explore people through their public work" : "사람들의 공개 활동을 보고 연결하기"}</strong>
+      <span aria-hidden="true">↗</span>
+    </Link>}
     <DiscoveryTracker userId={userId}/>
     {errors.length>0 && <div className="explore-error-v16" role="alert">{en ? "Some results could not be loaded. Please try again." : "일부 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}</div>}
     {kind==="person" ? <PeopleDiscovery supabase={supabase} userId={userId} locale={locale}
