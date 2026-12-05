@@ -220,5 +220,10 @@ export async function PeopleDiscovery({
     <p className="people-discovery-disclaimer">{en
       ? "Based on public, self-reported information. This is not a verified skills rating or guaranteed fit. Beta ranking considers up to 96 recently registered discoverable profiles."
       : "공개된 사용자 작성 기록 기준이며 역량 인증이나 협업 적합도 보장이 아닙니다. 초기 베타 추천은 최근 등록된 공개 프로필 최대 96명을 대상으로 합니다."}</p>
+    <p className="people-tracking-note">{en
+      ? "Card impressions and profile visits may be recorded to measure discovery usage. Only your own saved or hidden preferences are visible to you."
+      : "추천 카드 노출과 프로필 방문은 서비스 이용 흐름을 파악하기 위해 기록될 수 있어요. 저장·숨김 선택은 본인의 추천 설정에만 반영돼요."}
+      {" "}<Link href="/settings/privacy">{en?"Privacy & account data":"개인정보 및 계정 데이터"}</Link>
+    </p>
   </section>;
 }
