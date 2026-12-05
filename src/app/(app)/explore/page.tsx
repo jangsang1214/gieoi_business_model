@@ -7,6 +7,7 @@ import { ProfileAvatar } from "@/components/profile-avatar";
 import { getLocale } from "@/lib/i18n-server";
 import { messagesFor } from "@/lib/i18n";
 import { personDiscoveryReason } from "@/lib/person-discovery-reason";
+import { PeopleDiscovery } from "@/components/people-discovery";
 
 const domains = ["business","workout","create","study","career","lifestyle"] as const;
 const kinds = ["record","proof","goal","team","person"] as const;
@@ -95,14 +96,14 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
   }
 
   // People should appear on first discovery visit, not only after a search.
-  const wantPeople=kind==="person" || !kind;
+  const wantPeople=!kind; // Dedicated evidence-based People mode renders below.
   const [recordsResult,proofsResult,goalsResult,teamsResult,peopleResult,settingsResult,followingResult]=await Promise.all([
     kind && kind!=="record" ? Promise.resolve({data:[] as any[],error:null}) : recordsQuery,
     kind && kind!=="proof" ? Promise.resolve({data:[] as any[],error:null}) : proofsQuery,
     kind && kind!=="goal" ? Promise.resolve({data:[] as any[],error:null}) : goalsQuery,
     kind && kind!=="team" ? Promise.resolve({data:[] as any[],error:null}) : teamsQuery,
     wantPeople ? peopleQuery : Promise.resolve({data:[] as any[],error:null}),
-    supabase.from("profiles").select("primary_domains").eq("id",userId).maybeSingle(),
+    supabase.from("profiles").select("primary_domains,open_to").eq("id",userId).maybeSingle(),
     supabase.from("follows").select("following_id").eq("follower_id",userId),
   ]);
 
@@ -123,6 +124,7 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
   const ownerMap=new Map((owners||[]).map((owner:any)=>[owner.id,owner]));
   const followed=new Set((followingResult.data||[]).map((f:any)=>f.following_id));
   const interested = new Set<string>((settingsResult.data?.primary_domains ?? []) as string[]);
+  const viewerOpenTo = (settingsResult.data?.open_to ?? []) as string[];
 
   const items:DiscoveryItem[]=[
     ...records.map((r:any)=>({
@@ -171,7 +173,7 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
   return <div className="explore-page-v16">
     <header className="explore-head-v16">
       <div><h1>{t.nav.explore}</h1><p>{en ? "Discover what people are building and the teams you can join." : "진행 중인 일, 사람, 함께할 팀을 발견하세요."}</p></div>
-      <span className="explore-count-v16">{items.length ? (en ? `${items.length} results on this page` : `이번 페이지 ${items.length}개`) : "EXPLORE"}</span>
+      <span className="explore-count-v16">{kind==="person" ? "PEOPLE DISCOVERY" : items.length ? (en ? `${items.length} results on this page` : `이번 페이지 ${items.length}개`) : "EXPLORE"}</span>
     </header>
 
     <form className="explore-search explore-search-v8 explore-search-v16" action="/explore" method="get">
@@ -206,7 +208,10 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
 
     <DiscoveryTracker userId={userId}/>
     {errors.length>0 && <div className="explore-error-v16" role="alert">{en ? "Some results could not be loaded. Please try again." : "일부 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}</div>}
-    {items.length ? <div className="discovery-grid-v8 discovery-grid-v16">
+    {kind==="person" ? <PeopleDiscovery supabase={supabase} userId={userId} locale={locale}
+      domain={domain} q={q} sort={sort} page={page}
+      viewerDomains={[...interested]} viewerOpenTo={viewerOpenTo} followedIds={followed}/>
+      : items.length ? <div className="discovery-grid-v8 discovery-grid-v16">
       {items.map(item=>{
         const hasMedia=Array.isArray(item.media)&&item.media.length>0;
         const prominent=item.kind==="proof"||(item.kind==="record"&&hasMedia);
@@ -238,7 +243,7 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
       })}
     </div> : <ExploreEmpty locale={locale} searched={Boolean(q||domain||kind||page>1)}/>}
 
-    {(hasMore||page>1)&&<nav className="explore-pager-v16" aria-label={en ? "Explore pages" : "탐색 페이지"}>
+    {kind!=="person" && (hasMore||page>1)&&<nav className="explore-pager-v16" aria-label={en ? "Explore pages" : "탐색 페이지"}>
       {page>1&&<Link href={exploreHref({...filter,page:String(page-1)})}>← {en ? "Previous" : "이전"}</Link>}
       <span>{page} {en ? "page" : "페이지"}</span>
       {hasMore&&<Link href={exploreHref({...filter,page:String(page+1)})}>{en ? "Discover more" : "더 발견하기"} →</Link>}
