@@ -47,3 +47,10 @@
 @media(min-width:1200px){.people-discovery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:680px){.people-discovery-grid{grid-template-columns:1fr;gap:12px}.people-discovery-heading{display:block;padding:18px 2px 20px}.people-discovery-heading h2{font-size:23px}.people-discovery-count{display:block;margin-top:12px}.people-discovery-card{padding:19px}.people-card-evidence{min-height:0}.people-card-headline{min-height:0}}
 @media(prefers-reduced-motion:reduce){.people-discovery-card{transition:none}.people-discovery-card:hover{transform:none}}
+
+.people-discovery-entry{display:flex;align-items:center;gap:14px;padding:17px 20px;margin:0 0 17px;border-radius:12px;border:1px solid var(--pg-line-strong,#474940);background:linear-gradient(115deg,rgba(255,255,255,.07),rgba(255,255,255,.01));transition:border-color .15s ease}
+.people-discovery-entry:hover{border-color:var(--pg-muted,#777)}
+.people-discovery-entry span:first-child{flex:0 0 auto;color:var(--pg-muted,#aaa);font-size:9px;font-weight:750;letter-spacing:.15em}
+.people-discovery-entry strong{flex:1;min-width:0;font-size:12px;font-weight:650;line-height:1.55}
+.people-discovery-entry span:last-child{font-size:18px}
+@media(max-width:680px){.people-discovery-entry{padding:15px;gap:10px;flex-wrap:wrap}.people-discovery-entry span:first-child{width:100%}}
