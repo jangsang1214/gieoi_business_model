@@ -168,7 +168,7 @@ export async function PeopleDiscovery({
             <Link className="people-profile-link" href={"/profile/"+item.id}>
               {en?"View profile":"프로필 보기"} <span aria-hidden="true">↗</span>
             </Link>
-            <FollowButton me={userId} target={item.id} initiallyFollowing={item.followed}/>
+            <FollowButton me={userId} target={item.id} initiallyFollowing={item.followed} locale={locale}/>
           </div>
         </article>;
       })}
