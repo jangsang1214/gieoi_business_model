@@ -14,6 +14,7 @@ import "./v10.css";
 import "./v11.css";
 import "./v15.css";
 import "./v16.css";
+import "./people-discovery.css";
 import "./v19.css";
 import "./i18n.css";
 import "./public.css";
