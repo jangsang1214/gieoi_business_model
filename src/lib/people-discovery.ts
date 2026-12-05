@@ -92,7 +92,7 @@ export function rankPeopleByEvidence(
     const evidence: EvidenceReason[] = [];
     const goal = mostRecent(sharedGoals.length ? sharedGoals : goals, x => x.created_at);
     if (goal) evidence.push({
-      kind:"goal", label: locale === "en" ? "Public Goal" : "공개 Goal", href: "/goal/" + goal.id,
+      kind:"goal", label: (locale === "en" ? "Goal: " : "진행 Goal: ") + goal.title.slice(0,62), href: "/goal/" + goal.id,
     });
     const proof = mostRecent(matchedProofs.length ? matchedProofs : proofs, x => x.happened_at);
     if (proof) evidence.push({
