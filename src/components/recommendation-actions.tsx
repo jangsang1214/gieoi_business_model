@@ -10,11 +10,13 @@ export function RecommendationActions({
   targetType,
   targetId,
   initialState,
+  locale = "ko",
 }: {
   userId: string;
   targetType: "team" | "opportunity" | "profile";
   targetId: string;
   initialState?: "saved" | "dismissed" | null;
+  locale?: "ko" | "en";
 }) {
   const [state, setState] = useState(initialState ?? null);
   const [busy, setBusy] = useState(false);
@@ -48,7 +50,7 @@ export function RecommendationActions({
     }
 
     if (feedbackError) {
-      setError("저장 상태를 변경하지 못했어요. 다시 시도해 주세요.");
+      setError(locale === "en" ? "Could not update your preference. Try again." : "저장 상태를 변경하지 못했어요. 다시 시도해 주세요.");
       setBusy(false);
       return;
     }
@@ -63,11 +65,11 @@ export function RecommendationActions({
   }
 
   return (
-    <div className="recommendation-actions" aria-label="추천 관리">
+    <div className="recommendation-actions" aria-label={locale==="en"?"Recommendation preferences":"추천 관리"}>
       <button type="button" disabled={busy} className={state === "saved" ? "saved" : ""} onClick={() => setFeedback(state === "saved" ? null : "saved")}>
-        {state === "saved" ? "저장됨" : "저장"}
+        {state === "saved" ? (locale==="en"?"Saved":"저장됨") : (locale==="en"?"Save":"저장")}
       </button>
-      <button type="button" disabled={busy} onClick={() => setFeedback("dismissed")}>관심 없음</button>
+      <button type="button" disabled={busy} onClick={() => setFeedback(state==="dismissed"?null:"dismissed")}>{state==="dismissed" ? (locale==="en"?"Show again":"다시 추천") : (locale==="en"?"Not interested":"관심 없음")}</button>
       {error && <span className="error" role="alert">{error}</span>}
     </div>
   );
