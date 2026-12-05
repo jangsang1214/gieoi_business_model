@@ -118,8 +118,11 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
   const proofs=(proofsResult.data||[]).slice(0,proofLimit);
   const goals=(goalsResult.data||[]).slice(0,goalLimit);
   const teams=(teamsResult.data||[]).slice(0,teamLimit);
-  const hiddenIds = new Set((feedbackResult.data||[]).filter((row:any)=>row.state==="dismissed").map((row:any)=>row.target_id));
-  const people=(peopleResult.data||[]).filter((person:any)=>!hiddenIds.has(person.id)).slice(0,personLimit);
+  const personFeedback = (feedbackResult.data||[])
+    .filter((row:any)=>row.state==="saved" || row.state==="dismissed")
+    .map((row:any)=>({target_id:String(row.target_id),state:row.state as "saved" | "dismissed"}));
+  const hiddenIds = new Set(personFeedback.filter(row=>row.state==="dismissed").map(row=>row.target_id));
+  const people=(feedbackResult.error ? [] : (peopleResult.data||[])).filter((person:any)=>!hiddenIds.has(person.id)).slice(0,personLimit);
   const hasMore=(recordsResult.data?.length||0)>recordLimit || (proofsResult.data?.length||0)>proofLimit
     || (goalsResult.data?.length||0)>goalLimit || (teamsResult.data?.length||0)>teamLimit
     || (peopleResult.data?.length||0)>personLimit;
@@ -220,10 +223,10 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
     </Link>}
     <DiscoveryTracker userId={userId}/>
     {errors.length>0 && <div className="explore-error-v16" role="alert">{en ? "Some results could not be loaded. Please try again." : "일부 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}</div>}
-    {kind==="person" ? <PeopleDiscovery supabase={supabase} userId={userId} locale={locale}
+    {kind==="person" ? feedbackResult.error ? <div role="alert" className="explore-error-v16">{en ? "Your recommendation preferences could not be loaded. Try again." : "추천 설정을 불러오지 못해 인물 목록을 표시하지 않았어요. 다시 시도해 주세요."}</div> : <PeopleDiscovery supabase={supabase} userId={userId} locale={locale}
       domain={domain} q={q} sort={sort} page={page}
       viewerDomains={[...interested]} viewerOpenTo={viewerOpenTo} followedIds={followed}
-      view={view} feedback={(feedbackResult.data||[]).filter((row:any)=>row.state==="saved" || row.state==="dismissed")}/>
+      view={view} feedback={personFeedback}/>
       : items.length ? <div className="discovery-grid-v8 discovery-grid-v16">
       {items.map(item=>{
         const hasMedia=Array.isArray(item.media)&&item.media.length>0;
