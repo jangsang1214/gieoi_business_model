@@ -2,13 +2,15 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n-server";
 import { AccountPrivacyActions } from "@/components/account-privacy-actions";
+import { OPEN_DELETION_STATUSES, isOpenDeletionStatus } from "@/lib/deletion-request";
 
 export default async function PrivacySettings() {
   const { supabase, userId } = await requireUser();
   const locale = await getLocale();
   const en = locale === "en";
   const { data: pending, error } = await supabase.from("account_deletion_requests")
-    .select("id").eq("user_id", userId).eq("status", "pending").limit(1).maybeSingle();
+    .select("status").eq("user_id", userId).in("status", [...OPEN_DELETION_STATUSES])
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   return <>
     <header className="utility-head">
@@ -17,7 +19,6 @@ export default async function PrivacySettings() {
         <p>{en ? "Review and manage information you have provided to Prof." : "Prof.에 기록한 데이터를 관리할 수 있어요."}</p>
       </div>
     </header>
-    <AccountPrivacyActions locale={locale} pending={Boolean(pending)}/>
-    {error && <p className="meta">{en ? "Deletion request status is temporarily unavailable." : "현재 계정 삭제 요청 상태를 확인할 수 없습니다."}</p>}
+    <AccountPrivacyActions locale={locale} status={isOpenDeletionStatus(pending?.status) ? pending.status : null} statusUnavailable={Boolean(error)}/>
   </>;
 }

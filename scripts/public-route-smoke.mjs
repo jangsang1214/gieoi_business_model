@@ -78,6 +78,19 @@ try {
   assert.equal(exportResponse.status, 401, "personal data export must require authentication");
   console.log("PASS: personal data export denies anonymous access");
 
+  // Exercise the real request handler, with no email delivery or test accounts.
+  const deletion = (body, origin = base, extra = {}) => request("/api/account/deletion-request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: origin, ...extra },
+    body,
+  });
+  assert.equal((await deletion(JSON.stringify({ confirmation: "REQUEST_DELETION" }), "https://attacker.example")).status, 403, "cross-origin deletion request");
+  assert.equal((await deletion("{")).status, 400, "malformed deletion request");
+  assert.equal((await deletion(JSON.stringify({ confirmation: "DELETE" }))).status, 400, "explicit confirmation required");
+  assert.equal((await deletion(JSON.stringify({ confirmation: "REQUEST_DELETION", padding: "x".repeat(1200) }))).status, 413, "oversized request rejected");
+  assert.equal((await deletion(JSON.stringify({ confirmation: "REQUEST_DELETION" }))).status, 401, "anonymous deletion request denied");
+  console.log("PASS: deletion request origin, body, confirmation and authentication checks");
+
   const privateResponse = await request("/settings/privacy");
   assert.ok([302, 303, 307, 308].includes(privateResponse.status), "private settings must redirect anonymous users");
   assert.match(privateResponse.headers.get("location") || "", /login/, "private settings redirect to login");

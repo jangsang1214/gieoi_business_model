@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { OPEN_DELETION_STATUSES, readDeletionConfirmation } from "@/lib/deletion-request";
 
 export const dynamic = "force-dynamic";
 
@@ -12,15 +13,9 @@ export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== request.nextUrl.origin) {
     return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
   }
-  if (Number(request.headers.get("content-length") || 0) > 1024) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 413 });
-  }
-
-  let body: { confirmation?: unknown } | null;
-  try { body = await request.json(); }
-  catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
-  if (!body || body.confirmation !== "REQUEST_DELETION") {
-    return NextResponse.json({ error: "Confirmation required" }, { status: 400 });
+  const confirmation = await readDeletionConfirmation(request);
+  if (!confirmation.ok) {
+    return NextResponse.json({ error: confirmation.error }, { status: confirmation.status });
   }
 
   const supabase = await createClient();
@@ -31,12 +26,12 @@ export async function POST(request: NextRequest) {
 
   const { data: existing, error: readError } = await supabase
     .from("account_deletion_requests").select("id,status,created_at")
-    .eq("user_id", user.id).eq("status","pending")
+    .eq("user_id", user.id).in("status", [...OPEN_DELETION_STATUSES]).order("created_at", { ascending: false })
     .limit(1).maybeSingle();
   if (readError) {
     return NextResponse.json({ error: "Deletion requests are temporarily unavailable." }, { status: 503 });
   }
-  if (existing) return NextResponse.json({ request: existing, already_pending: true });
+  if (existing) return NextResponse.json({ request: existing, already_pending: true }, { headers: { "Cache-Control": "no-store" } });
 
   const { data: created, error: insertError } = await supabase.from("account_deletion_requests")
     .insert({ user_id: user.id })
@@ -44,12 +39,12 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (insertError || !created) {
-    // Unique pending-request index may reject a simultaneous submit.
+    // The pending-request unique index may reject a simultaneous submit.
     const { data: pending } = await supabase
       .from("account_deletion_requests").select("id,status,created_at")
-      .eq("user_id", user.id).eq("status", "pending")
+      .eq("user_id", user.id).in("status", [...OPEN_DELETION_STATUSES]).order("created_at", { ascending: false })
       .limit(1).maybeSingle();
-    if (pending) return NextResponse.json({ request: pending, already_pending: true });
+    if (pending) return NextResponse.json({ request: pending, already_pending: true }, { headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ error: "Could not submit the request." }, { status: 503 });
   }
 
