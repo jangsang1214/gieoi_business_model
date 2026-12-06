@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { nonNullFormText } from "@/lib/non-null-form-text";
@@ -13,6 +13,16 @@ export function GoalForm({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
+
+  // Open from the Home onboarding CTA, without repeatedly reopening on refresh.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("create") !== "goal") return;
+    setError("");
+    setOpen(true);
+    url.searchParams.delete("create");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,11 +64,13 @@ export function GoalForm({ userId }: { userId: string }) {
     <button type="button" className="btn primary" onClick={() => { setError(""); setOpen(true); }}>
       Goal 추가
     </button>
-    {open && <div className="overlay">
-      <form className="sheet goal-v4" onSubmit={submit}>
+    {open && <div className="overlay" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)setOpen(false);}}>
+      <form className="sheet goal-v4" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="prof-goal-title">
         <div className="grab" />
-        <h2>새 Goal</h2>
-        <label className="field">무엇을 이루고 싶나요?
+        <span className="prof-v20-sheet-kicker">01 / GOAL</span>
+        <h2 id="prof-goal-title">새 Goal</h2>
+        <p className="prof-v20-goal-intro">먼저 이루고 싶은 목표 하나를 정하세요. 기록은 나중에 연결할 수 있어요.</p>
+        <label className="field">어떤 목표를 이루고 싶나요?
           <input name="title" placeholder="예: 첫 제품 출시, 대회 본선 진출" maxLength={120} required disabled={busy}
             value={draft} onChange={event=>setDraft(event.target.value)}/>
         </label>
