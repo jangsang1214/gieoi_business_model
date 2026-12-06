@@ -2,13 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import type { Locale } from "@/lib/i18n";
+import { isOpenDeletionStatus, type OpenDeletionStatus } from "@/lib/deletion-request";
 
-export function AccountPrivacyActions({ locale, pending }: { locale: Locale; pending: boolean }) {
+export function AccountPrivacyActions({ locale, status, statusUnavailable }: { locale: Locale; status: OpenDeletionStatus | null; statusUnavailable: boolean }) {
   const en = locale === "en";
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const [deleteError, setDeleteError] = useState("");
-  const [deletePending, setDeletePending] = useState(pending);
+  const [deleteStatus, setDeleteStatus] = useState<OpenDeletionStatus | null>(status);
   const [confirmation, setConfirmation] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -40,7 +41,7 @@ export function AccountPrivacyActions({ locale, pending }: { locale: Locale; pen
 
   async function requestDeletion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || deletePending || confirmation !== (en ? "DELETE" : "삭제 요청")) return;
+    if (submitting || deleteStatus || statusUnavailable || confirmation !== (en ? "DELETE" : "삭제 요청")) return;
     setSubmitting(true);
     setDeleteError("");
     try {
@@ -51,7 +52,9 @@ export function AccountPrivacyActions({ locale, pending }: { locale: Locale; pen
         body: JSON.stringify({ confirmation: "REQUEST_DELETION" }),
       });
       if (!response.ok) throw new Error("Deletion request failed");
-      setDeletePending(true);
+      const payload = await response.json();
+      if (!isOpenDeletionStatus(payload?.request?.status)) throw new Error("Unknown request status");
+      setDeleteStatus(payload.request.status);
       setConfirmation("");
     } catch {
       setDeleteError(en ? "Could not send the deletion request. Try again." : "삭제 요청을 접수하지 못했습니다. 다시 시도해 주세요.");
@@ -76,8 +79,12 @@ export function AccountPrivacyActions({ locale, pending }: { locale: Locale; pen
       <p className="meta">{en
         ? "This sends a request for review; it does not immediately delete your account. TEAMs, applications and collaboration records may involve other people, so the processing scope must be confirmed before deletion."
         : "요청을 접수하는 기능이며 계정이 즉시 삭제되지는 않습니다. TEAM, 지원, 협업 기록에는 다른 사용자 데이터가 연결될 수 있어 처리 범위를 검토해야 합니다."}</p>
-      {deletePending
-        ? <p role="status" className="success notice">{en ? "Your deletion request is pending review." : "계정 삭제 요청이 접수되어 검토 대기 중입니다."}</p>
+      {statusUnavailable
+        ? <p role="alert" className="error notice">{en ? "Deletion request status is temporarily unavailable. Refresh before submitting." : "삭제 요청 상태를 확인할 수 없습니다. 새로고침 후 요청해 주세요."}</p>
+        : deleteStatus
+        ? <p role="status" className="success notice">{deleteStatus === "processing"
+            ? (en ? "Your deletion request is being reviewed. Your account is not yet deleted." : "계정 삭제 요청을 검토 중입니다. 아직 계정이 삭제되지는 않았습니다.")
+            : (en ? "Your deletion request is pending review." : "계정 삭제 요청이 접수되어 검토 대기 중입니다.")}</p>
         : <form onSubmit={requestDeletion} className="privacy-deletion-form">
             <label className="field">{en ? 'Type "DELETE" to request deletion' : '요청하려면 "삭제 요청"을 입력하세요'}
               <input type="text" autoComplete="off" value={confirmation} disabled={submitting}
