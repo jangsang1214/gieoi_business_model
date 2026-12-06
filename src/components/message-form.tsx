@@ -28,8 +28,8 @@ export function MessageForm({ conversationId, userId, locale = "ko" }: { convers
     finally { sending.current = false; setBusy(false); }
   }
 
-  return <form className="message-compose" onSubmit={submit}>
-    <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t.writePlaceholder} placeholder={t.writePlaceholder} disabled={busy} maxLength={4000} />
+  return <form className="message-compose" onSubmit={submit} aria-busy={busy}>
+    <input value={text} onChange={(e) => setText(e.target.value)} aria-label={t.writePlaceholder} placeholder={t.writePlaceholder} readOnly={busy} maxLength={4000} />
     <button className="btn primary" type="submit" disabled={busy || !text.trim()}>{busy ? t.sending : t.send}</button>
     {error && <div role="alert" className="error notice">{error}</div>}
   </form>;

@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect,useState,type MouseEvent,type ReactNode } from "react";
+import { useEffect,useLayoutEffect,useRef,useState,type MouseEvent,type ReactNode } from "react";
 import { HomeMomentum } from "@/components/home-momentum";
 import { FeedPrompt } from "@/components/feed-prompt";
 import { NavIcon } from "@/components/bottom-nav";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ProfileTabs } from "@/components/profile-tabs";
 import { RecordActionIcon } from "@/components/record-social-actions";
+import { RecordText } from "@/components/record-text";
+import { ThreadScrollAnchor } from "@/components/thread-scroll-anchor";
 import { RecordMediaViewer } from "@/components/record-media-viewer";
 import { messagesFor,type Locale } from "@/lib/i18n";
 
 type SamplePost={id:number;name:string;handle:string;domain:string;kind:"Journey"|"Proof";body:string;goal:string;images?:string[]};
 const initialPosts:SamplePost[]=[
   {id:1,name:"서윤",handle:"studio.yoon",domain:"CREATE",kind:"Proof",body:"브랜드 프로젝트의 첫 번째 결과물.\n구상했던 것을 실제 형태로 만들어봤어요.",goal:"첫 브랜드 프로젝트 완성",images:["/ui-review-art-1.svg","/ui-review-art-2.svg"]},
-  {id:2,name:"도현",handle:"dohyun.builds",domain:"BUSINESS",kind:"Journey",body:"사용자 인터뷰 4번째. 답을 정하기 전에 문제를 더 잘 이해하는 중입니다.",goal:"나의 첫 제품 출시"},
+  {id:2,name:"도현",handle:"dohyun.builds",domain:"BUSINESS",kind:"Journey",body:"사용자 인터뷰 4번째. 답을 정하기 전에 문제를 더 잘 이해하는 중입니다.\n오늘은 사용자가 처음 서비스를 이용할 때 어디에서 어려움을 느끼는지 구체적으로 물어봤어요.\n다음 인터뷰에서는 이 가설을 바탕으로 작은 프로토타입을 보여주고 다시 의견을 들으려고 합니다.",goal:"나의 첫 제품 출시"},
   {id:3,name:"지우",handle:"jiwoo.study",domain:"STUDY",kind:"Journey",body:"오전의 집중 두 시간. 지난주보다 조금 더 꾸준해졌어요.",goal:"나만의 학습 루틴 만들기"}
 ];
 const menu=[["/","home","home"],["/explore","explore","search"],["/team","team","team"],["/messages","messages","message"],["/profile","profile","profile"]] as const;
@@ -35,7 +37,17 @@ export function ReviewSample({polished}:{polished:boolean}){
   const [search,setSearch]=useState("");
   const [record,setRecord]=useState<SamplePost|null>(null);
   const t=messagesFor(locale);
-  function go(path:string){setScreen(path);setChat("");setRecord(null);setNotice("");window.scrollTo(0,0)}
+  const positions=useRef(new Map<string,number>());
+  const pending=useRef<number|null>(null);
+  useLayoutEffect(()=>{if(pending.current===null)return;const y=pending.current;pending.current=null;const frame=requestAnimationFrame(()=>window.scrollTo({top:y,behavior:"instant"}));return()=>cancelAnimationFrame(frame);},[screen,chat,record]);
+  function go(path:string,tab=false){
+    if(polished&&tab){
+      if(path===screen&&!chat&&!record){positions.current.set(path,0);window.scrollTo(0,0);return;}
+      if(!chat&&!record&&menu.some(([root])=>root===screen))positions.current.set(screen,window.scrollY);
+      pending.current=positions.current.get(path)??0;
+    }else{pending.current=null;window.scrollTo(0,0);}
+    setScreen(path);setChat("");setRecord(null);setNotice("");
+  }
   function open(type:"Journey"|"Proof"="Journey"){setComposer(type)}
   useEffect(()=>{
     const handler=(event:Event)=>setComposer((event as CustomEvent<{type?:string}>).detail?.type==="proof"?"Proof":"Journey");
@@ -57,7 +69,7 @@ export function ReviewSample({polished}:{polished:boolean}){
     if(path==="/"&&href.includes("feed=following")){setFeed("following");go("/");return;}
     if(path==="/"&&href.includes("domain=")){setFeed(href.split("domain=")[1]);go("/");return;}
     if(href.includes("kind=person"))setKind("사람");
-    go(path.startsWith("/profile")?"/profile":path);
+    go(path.startsWith("/profile")?"/profile":path,Boolean(link.closest(".bottom-nav")));
   }
   function actions(p:SamplePost){return <div className="record-social-actions"><div className="record-social-row">
     <button type="button" aria-label={liked.includes(p.id)?"좋아요 취소":"좋아요"} aria-pressed={liked.includes(p.id)} onClick={()=>setLiked(old=>old.includes(p.id)?old.filter(x=>x!==p.id):[...old,p.id])}>
@@ -69,10 +81,10 @@ export function ReviewSample({polished}:{polished:boolean}){
     <a href="/profile" className="avatar-link"><ProfileAvatar name={p.name}/></a>
     <div className="grow"><div className="post-user-line"><a href="/profile"><b>{p.name}</b></a><span>@{p.handle}</span></div><div className="meta">2026. 12. 07.</div></div>
     <div className="type-tag">{p.domain}{(polished||p.kind==="Proof")&&<span>{p.kind.toUpperCase()}</span>}</div></div>
-    <div className="post-copy"><p>{p.body}</p>{p.images&&<RecordMediaViewer original={!polished} images={p.images.map(url=>({path:url,url}))}/>}
+    <div className="post-copy">{polished?<RecordText body={p.body} locale={locale}/>:<p>{p.body}</p>}{p.images&&<RecordMediaViewer original={!polished} swipe={polished} images={p.images.map(url=>({path:url,url}))}/>}
     {actions(p)}<div className="linked"><span className="chip">Goal · {p.goal}</span></div></div></article>}
   function localLink(path:string,label:ReactNode,cls?:string){return <a href={path} className={cls}>{label}</a>}
-  const home=<><HomeMomentum locale={locale} progress={{hasDomain:true,hasGoal:true,hasRecord:true,hasFollowing:true}} currentGoalTitle="나의 첫 프로젝트 출시" review/>
+  const home=<><HomeMomentum locale={locale} progress={{hasDomain:true,hasGoal:true,hasRecord:true,hasFollowing:true}} currentGoalTitle="나의 첫 프로젝트 출시" review original={!polished}/>
     <div className="prof-v20-create-section"><div className="prof-v20-section-heading"><div><span>JOURNEY / PROOF</span><h2>오늘의 과정을 남겨보세요</h2></div>{localLink("/profile","Goal 추가 ↗")}</div><FeedPrompt locale={locale}/></div>
     <div className="prof-v20-feed-label"><div><span>DISCOVER / FEED</span><h2>지금 사람들이 쌓아가는 것</h2></div>{localLink("/explore?kind=person","사람 발견하기 ↗")}</div>
     <div className="tabs feed-tabs">{["all","following","business","workout","create","study","career","lifestyle"].map(f=><button key={f} className={"pill "+(feed===f?"active":"")} onClick={()=>setFeed(f)}>{f==="all"?t.home.recommended:f==="following"?t.home.following:f.toUpperCase()}</button>)}</div>
@@ -82,7 +94,7 @@ export function ReviewSample({polished}:{polished:boolean}){
     {((kind==="TEAM")?["Studio 03"]:(kind==="요청")?["지우"]:["서윤","도현","Studio 03"]).map((person,i)=><a href="/messages" key={person} className={"conv prof-inbox-row-v19 "+(i===0?"unread":"")} onClick={e=>{e.stopPropagation();e.preventDefault();setChat(person);window.scrollTo(0,0)}}><ProfileAvatar name={person}/><div className="grow"><b>{person}</b><p>{["프로젝트를 같이 이야기해 보고 싶어요.","오늘 기록 잘 봤어요.","다음 주에 만나요."][i]}</p></div><div className="prof-inbox-end-v19"><time>12. 7.</time>{i===0&&<span className="inbox-unread-v19">2</span>}</div></a>)}
     <section className="discover-section inbox-people"><div className="section-title-row"><div><span>PEOPLE</span><h2>함께할 사람</h2></div>{localLink("/explore?kind=person","더 보기","quiet-link")}</div><div className="people-grid">{people.map(p=><article className="person-card" key={p.name}><div className="person-top"><ProfileAvatar name={p.name} size="large"/><div className="grow"><h3>{p.name}</h3><div className="meta">{p.copy}</div></div></div><div className="person-action"><button className="btn secondary" onClick={()=>setChat(p.name)}>메시지</button></div></article>)}</div></section></>;
   const conversation=<><header className="utility-head thread-head"><div><button className="btn secondary" onClick={()=>setChat("")}>← 메시지</button><h1>{chat}</h1></div></header>
-    <div className="message-list"><div className="msg"><div className="bubble">안녕하세요! 올리신 기록을 읽어봤어요. 프로젝트 이야기를 나누고 싶습니다.</div></div><div className="msg me"><div className="bubble">안녕하세요 :) 반갑습니다!</div></div>{sent.map((s,i)=><div className="msg me" key={i}><div className="bubble">{s}</div></div>)}</div>
+    <div className="message-list"><div className="msg"><div className="bubble">안녕하세요! 올리신 기록을 읽어봤어요. 프로젝트 이야기를 나누고 싶습니다.</div></div><div className="msg me"><div className="bubble">안녕하세요 :) 반갑습니다!</div></div>{sent.map((s,i)=><div className="msg me" key={i}><div className="bubble">{s}</div></div>)}{polished&&<ThreadScrollAnchor key={chat} lastId={String(sent.length)} ownLast={sent.length>0} locale={locale}/>}</div>
     <form className="message-compose" onSubmit={e=>{e.preventDefault();if(draft.trim()){setSent(old=>[...old,draft.trim()]);setDraft("");}}}><input aria-label="예시 메시지" placeholder="메시지 보내기" value={draft} onChange={e=>setDraft(e.target.value)}/><button className="btn primary" disabled={!draft.trim()}>보내기</button></form></>;
   const explore=<div className="explore-page-v16"><header className="explore-head-v16"><div><h1>탐색</h1><p>사람과 기록, TEAM, 기회를 발견하세요.</p></div></header><form className="explore-search-v16" onSubmit={e=>e.preventDefault()}><input aria-label="예시 검색" placeholder="사람, 기록, 팀, 기회 검색" value={search} onChange={e=>setSearch(e.target.value)}/><button className="explore-search-submit-v16">검색</button></form>
     <div className="tabs"><button className={"pill "+(kind==="기록"?"active":"")} onClick={()=>setKind("기록")}>기록</button><button className={"pill "+(kind==="사람"?"active":"")} onClick={()=>setKind("사람")}>사람</button>{localLink("/team","TEAM","pill")}{localLink("/opportunity","기회","pill")}</div>
@@ -104,7 +116,7 @@ export function ReviewSample({polished}:{polished:boolean}){
     <div className="composer-mode">{(["Journey","Proof"] as const).map(k=><button key={k} className={k===composer?"active":""} onClick={()=>setComposer(k)}>{k==="Journey"?"Journey 기록":"Proof"}</button>)}</div>
     <p className="prof-v20-composer-guidance">{composer==="Journey"?"Journey는 진행한 과정과 오늘의 작은 행동을 남기는 기록이에요.":"Proof는 완료한 결과와 성과를 남기는 기록이에요."}</p>
     <label className="field composer-body">오늘 무엇을 했나요?<textarea rows={5} placeholder="작은 과정부터 남겨보세요." value={body} onChange={e=>setBody(e.target.value)} maxLength={5000}/></label><p className="prof-v20-character-count">{body.length} / 5,000</p>
-    <div className="onboarding-examples"><button className="btn secondary" onClick={()=>setBody("오늘 진행한 일은...")}>오늘 진행한 일은...</button></div>
+    {polished?<details className="prof-writing-starters"><summary>기록 시작 문구</summary><div className="onboarding-examples"><button className="btn secondary" onClick={()=>setBody(old=>old?old+"\n오늘 진행한 일은...":"오늘 진행한 일은...")}>오늘 진행한 일은...</button></div></details>:<div className="onboarding-examples"><button className="btn secondary" onClick={()=>setBody("오늘 진행한 일은...")}>오늘 진행한 일은...</button></div>}
     <div className="composer-links"><label className="field compact-field">Goal<select><option>나의 첫 프로젝트 출시</option><option>연결 안 함</option></select></label><label className="field compact-field">TEAM<select><option>연결 안 함</option><option>Studio 03</option></select></label></div>
     <label className="field compact-field">공개 범위<select><option>전체 공개</option><option>나만 보기</option></select></label><p className="prof-v20-visibility-help">예시 기록은 실제 게시되지 않습니다.</p>
     <div className="row composer-actions"><button className="btn secondary full" onClick={()=>setComposer(null)}>취소</button><button className="btn primary full" disabled={!body.trim()} onClick={()=>{setPosts(old=>[{id:Date.now(),name:"나",handle:"builder",domain:"BUSINESS",kind:composer,body:body.trim(),goal:"나의 첫 프로젝트 출시"},...old]);setBody("");setComposer(null);go("/");setFeed("all");setNotice("예시 기록을 추가했어요.");}}>게시하기</button></div></div></div>}

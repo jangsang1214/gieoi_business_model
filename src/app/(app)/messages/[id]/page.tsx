@@ -5,6 +5,7 @@ import { messagesFor } from "@/lib/i18n";
 import { requireUser } from "@/lib/auth";
 import { MessageForm } from "@/components/message-form";
 import { ReportButton } from "@/components/report-button";
+import { ThreadScrollAnchor } from "@/components/thread-scroll-anchor";
 import { MessageThreadRealtime } from "@/components/message-thread-realtime";
 
 export default async function Thread({ params }: { params: Promise<{ id: string }> }) {
@@ -37,7 +38,7 @@ export default async function Thread({ params }: { params: Promise<{ id: string 
           {inquiryId && <Link href={`/opportunity/${inquiryId}`} className="proposal-chip">기회 · {inquiryTitle}</Link>}
           <div>{m.body}</div></div>{m.sender_id !== userId && <ReportButton userId={userId} targetType="message" targetId={m.id}/>} 
       </div>;
-    })}</div>
+    })}<ThreadScrollAnchor key={id} lastId={messages?.[0]?.id??""} ownLast={messages?.[0]?.sender_id===userId} locale={locale}/></div>
     <MessageForm conversationId={id} userId={userId} locale={locale} />
   </>;
 }

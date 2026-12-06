@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState, useRef } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Locale } from "@/lib/i18n";
 
@@ -25,7 +24,6 @@ export function RecordSocialActions({ recordId, userId, initiallyLiked, initialL
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const inFlight = useRef(false);
-  const router = useRouter();
 
   async function toggleLike() {
     if (inFlight.current || unavailable) return;
@@ -40,7 +38,6 @@ export function RecordSocialActions({ recordId, userId, initiallyLiked, initialL
         ? await supabase.from("record_likes").insert({ record_id: recordId, user_id: userId })
         : await supabase.from("record_likes").delete().eq("record_id", recordId).eq("user_id", userId);
       if (dbError) throw dbError;
-      router.refresh();
     } catch {
       setLiked(!next);
       setLikes(n => Math.max(0, n + (next ? -1 : 1)));

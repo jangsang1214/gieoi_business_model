@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import { usePathname } from "next/navigation";
 import { messagesFor, type Locale } from "@/lib/i18n";
 
@@ -32,12 +33,12 @@ function activeFor(path: string, href: string) {
   return href === "/" ? path === "/" : (path === href || path.startsWith(`${href}/`));
 }
 
-function ActiveLink({ href, label, icon, locale }: { href: string; label: string; icon: string; locale: Locale }) {
+function ActiveLink({ href, label, icon, locale, onTab }: { href: string; label: string; icon: string; locale: Locale; onTab: (event:MouseEvent<HTMLAnchorElement>,href:string)=>void }) {
   const t = messagesFor(locale);
   const path = usePathname();
   const active = activeFor(path, href) || (href === "/explore" && activeFor(path, "/opportunity"));
   return (
-    <Link href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
+    <Link href={href} scroll={false} onClick={event=>onTab(event,href)} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
       <span className="nav-icon"><NavIcon name={icon} /></span>
       <span>{t.nav[label as keyof typeof t.nav]}</span>
     </Link>
@@ -72,9 +73,24 @@ export function DesktopNav({ locale }: { locale: Locale }) {
 }
 
 export function BottomNav({ locale }: { locale: Locale }) {
+  const path=usePathname();
+  const positions=useRef(new Map<string,number>());
+  const pending=useRef<string|null>(null);
+  useLayoutEffect(()=>{
+    if(pending.current!==path){pending.current=null;return;}
+    pending.current=null;
+    const frame=requestAnimationFrame(()=>window.scrollTo({top:positions.current.get(path)??0,behavior:"instant"}));
+    return()=>cancelAnimationFrame(frame);
+  },[path]);
+  function onTab(event:MouseEvent<HTMLAnchorElement>,href:string){
+    if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    if(path===href){positions.current.set(href,0);window.scrollTo({top:0,behavior:"instant"});if(!window.location.search)event.preventDefault();return;}
+    if(mobileItems.some(([root])=>root===path)&&!window.location.search)positions.current.set(path,window.scrollY);
+    pending.current=href;
+  }
   return (
     <nav className="bottom-nav" aria-label="주요 메뉴">
-      {mobileItems.map(([href, label, icon]) => <ActiveLink key={href} href={href} label={label} icon={icon} locale={locale} />)}
+      {mobileItems.map(([href, label, icon]) => <ActiveLink key={href} href={href} label={label} icon={icon} locale={locale} onTab={onTab} />)}
     </nav>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { getHomeProgress, type HomeProgressInput, type HomeStage } from "@/lib/home-progress";
 import type { Locale } from "@/lib/i18n";
 
@@ -24,24 +25,26 @@ const copy: Record<Locale,Record<HomeStage,Copy>> = {
 };
 
 export function HomeMomentum({
-  locale, progress, currentGoalTitle, review = false,
-}: { locale: Locale; progress: HomeProgressInput; currentGoalTitle?: string | null; review?: boolean }) {
+  locale, progress, currentGoalTitle, review = false, original = false,
+}: { locale: Locale; progress: HomeProgressInput; currentGoalTitle?: string | null; review?: boolean; original?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
   const data = getHomeProgress(progress);
+  const compact = data.stage === "continue" && !original;
   const c = copy[locale][data.stage];
   const en = locale === "en";
   const openJourney = () => window.dispatchEvent(new CustomEvent("gieoi:compose", {detail:{type:"journey"}}));
   const steps = en ? ["Interests","Goal","Journey","People"] : ["관심 분야","목표","기록","연결"];
   const done = [progress.hasDomain,progress.hasGoal,progress.hasRecord,progress.hasFollowing];
 
-  return <section className="prof-v20-momentum" aria-labelledby="prof-v20-momentum-title">
+  return <section className={`prof-v20-momentum${compact && !expanded ? " prof-momentum-compact" : ""}`} aria-labelledby="prof-v20-momentum-title">
     <div className="prof-v20-momentum-top">
       <span>PROF. YOUR LIFE.</span>
-      <span>{en ? "YOUR NEXT STEP" : "나의 다음 단계"}</span>
+      {compact ? <button type="button" className="prof-momentum-toggle" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded ? (en?"Less":"접기") : (en?"My progress":"내 진행 상황")} <span aria-hidden="true">{expanded?"⌃":"⌄"}</span></button> : <span>{en ? "YOUR NEXT STEP" : "나의 다음 단계"}</span>}
     </div>
     <div className="prof-v20-momentum-copy">
-      <p className="prof-v20-eyebrow">{c.eyebrow}</p>
+      <p className="prof-v20-eyebrow" hidden={compact&&!expanded}>{c.eyebrow}</p>
       <h1 id="prof-v20-momentum-title">{c.title}</h1>
-      <p className="prof-v20-description">{c.description}</p>
+      <p className="prof-v20-description" hidden={compact&&!expanded}>{c.description}</p>
       {currentGoalTitle && <p className="prof-v20-active-goal"><span>{en?"IN PROGRESS":"진행 중인 Goal"}</span><b>{currentGoalTitle}</b></p>}
       <div className="prof-v20-primary-row">
         {c.compose ? <button type="button" onClick={openJourney} className="prof-v20-primary-action">{c.action} <span aria-hidden="true">↗</span></button>
@@ -49,7 +52,7 @@ export function HomeMomentum({
         <Link prefetch={review ? false : undefined} href="/opportunity" className="prof-v20-secondary-action">{en?"Explore opportunities":"기회 둘러보기"} <span aria-hidden="true">↗</span></Link>
       </div>
     </div>
-    <div className="prof-v20-momentum-foot">
+    <div className="prof-v20-momentum-foot" hidden={compact&&!expanded}>
       <div className="prof-v20-progress-label">
         <span>{en?"YOUR FOUNDATION":"나의 시작 준비"}</span>
         <strong>{data.completed} / {data.total}</strong>

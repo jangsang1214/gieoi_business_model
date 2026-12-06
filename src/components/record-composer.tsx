@@ -89,7 +89,7 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !submitting.current) { event.preventDefault(); setOpen(false); }
       if (event.key !== "Tab" || !sheet) return;
-      const items = Array.from(sheet.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],textarea:not(:disabled),select:not(:disabled),input:not(:disabled)'))
+      const items = Array.from(sheet.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],textarea:not(:disabled),select:not(:disabled),input:not(:disabled),summary'))
         .filter(el => el.getClientRects().length > 0);
       const first = items[0], last = items[items.length - 1];
       if (!first) { event.preventDefault(); sheet.focus(); return; }
@@ -238,13 +238,14 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
             <textarea rows={5} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} placeholder={type === "proof" ? t.proofHint : t.journeyHint} disabled={busy}/>
           </label>
           <p className="prof-v20-character-count" aria-live="off">{body.length.toLocaleString()} / 5,000</p>
+          <details className="prof-writing-starters"><summary>{locale === "en" ? "Writing starters" : "기록 시작 문구"}</summary>
           <div className="onboarding-examples" aria-label={locale === "en" ? "Writing starters" : "기록 시작 문구"}>
             {(type === "proof"
               ? (locale === "en" ? ["Today I completed...", "I shipped...", "The result was..."] : ["오늘 완성한 결과는...", "직접 만들어낸 것은...", "이번에 달성한 기록은..."])
               : (locale === "en" ? ["Today I worked on...", "The next thing I want to try is...", "One thing I learned was..."] : ["오늘 진행한 일은...", "다음으로 도전할 것은...", "오늘 새롭게 배운 것은..."])
             ).map(example=><button key={example} className="btn secondary" type="button"
               disabled={busy} onClick={()=>setBody(value=>value ? value+"\n"+example : example)}>{example}</button>)}
-          </div>
+          </div></details>
           {previews.length > 0 && <div className="composer-image-previews">
             {previews.map((preview, i) => <div key={preview.url} className="composer-image-preview">
               {/* eslint-disable-next-line @next/next/no-img-element */}

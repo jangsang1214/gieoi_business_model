@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { FeedPrompt } from "@/components/feed-prompt";
+import { RecordText } from "@/components/record-text";
 import { RecordMedia } from "@/components/record-media";
 import { HomeMomentum } from "@/components/home-momentum";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -98,8 +99,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
             <div className="type-tag">{String(r.domain).toUpperCase()}<span>{r.type === "proof" ? "PROOF" : "JOURNEY"}</span></div>
           </div>
           <div className="post-copy">
-            <p>{r.body}</p>
-            <RecordMedia media={r.media} />
+            <RecordText body={r.body} locale={locale}/>
+            <RecordMedia media={r.media} swipe/>
             <RecordSocialActions recordId={r.id} userId={userId} locale={locale}
               initiallyLiked={reactions.get(r.id)?.liked ?? false} initialLikes={reactions.get(r.id)?.count ?? 0}
               unavailable={reactions.get(r.id)?.unavailable ?? true}
