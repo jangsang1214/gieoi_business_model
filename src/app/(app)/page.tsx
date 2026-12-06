@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { FeedPrompt } from "@/components/feed-prompt";
 import { RecordMedia } from "@/components/record-media";
-import { GettingStarted } from "@/components/getting-started";
+import { HomeMomentum } from "@/components/home-momentum";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { RecordSocialActions } from "@/components/record-social-actions";
 import { getLocale } from "@/lib/i18n-server";
@@ -21,7 +21,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
   const [{ data: me }, { data: myGoals }, { data: memberships }, { count: myRecordCount }, { data: following }] = await Promise.all([
     supabase.from("profiles").select("primary_domains").eq("id", userId).single(),
-    supabase.from("goals").select("id,domain").eq("owner_id", userId).eq("status", "active"),
+    supabase.from("goals").select("id,domain,title").eq("owner_id", userId).eq("status", "active").order("created_at",{ascending:false}).limit(24),
     supabase.from("team_members").select("team_id").eq("user_id", userId).eq("status", "active"),
     supabase.from("records").select("id",{head:true,count:"exact"}).eq("author_id",userId),
     supabase.from("follows").select("following_id").eq("follower_id",userId),
@@ -63,8 +63,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <span className="live-mark"><i /> LIVE</span>
       </header>
 
-      <FeedPrompt locale={locale} />
-      <GettingStarted locale={locale} hasDomain={Boolean(me?.primary_domains?.length)} hasGoal={Boolean(myGoals?.length)} hasRecord={Boolean(myRecordCount)} hasFollowing={Boolean(following?.length)} />
+      <HomeMomentum locale={locale}
+        progress={{hasDomain:Boolean(me?.primary_domains?.length),hasGoal:Boolean(myGoals?.length),
+          hasRecord:Boolean(myRecordCount),hasFollowing:Boolean(following?.length)}}
+        currentGoalTitle={myGoals?.[0]?.title}/>
+      {Boolean(myGoals?.length) && <div className="prof-v20-create-section">
+        <div className="prof-v20-section-heading">
+          <div><span>JOURNEY / PROOF</span><h2>{locale==="en"?"Keep your story moving":"오늘의 과정을 남겨보세요"}</h2></div>
+          <Link href="/profile?create=goal">{locale==="en"?"Add Goal":"Goal 추가"} ↗</Link>
+        </div>
+        <FeedPrompt locale={locale} />
+      </div>}
+      <div className="prof-v20-feed-label">
+        <div><span>DISCOVER / FEED</span><h2>{locale==="en"?"What people are building":"지금 사람들이 쌓아가는 것"}</h2></div>
+        <Link href="/explore?kind=person">{locale==="en"?"Discover people":"사람 발견하기"} ↗</Link>
+      </div>
 
       <div className="tabs feed-tabs">
         <Link href="/" className={`pill ${!followingOnly && !selectedDomain ? "active" : ""}`}>{t.home.recommended}</Link>
