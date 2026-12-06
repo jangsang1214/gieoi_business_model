@@ -37,7 +37,7 @@ export function GoalForm({ userId }: { userId: string }) {
         status: "active",
       });
       if (insertError) {
-        setError("Goal을 저장하지 못했습니다. 입력 내용은 유지되니 다시 시도해 주세요.");
+        setError("Goal을 저장하지 못했습니다. 입력 내용은 유지되니 다시 시도해 주세요." + (insertError.code ? ` (${insertError.code})` : ""));
         return;
       }
       setDraft("");
