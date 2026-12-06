@@ -79,6 +79,6 @@ export default async function PublicProfile({params,searchParams}:{params:Promis
         </div>
       </div>
     </header>
-    <ProfileTabs sections={sections}/>
+    <ProfileTabs sections={[sections[1],sections[0],...sections.slice(2)]}/>
   </>;
 }
