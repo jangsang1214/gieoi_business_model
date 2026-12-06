@@ -2,9 +2,16 @@
 
 import Link from "next/link";
 import { useState, useRef } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Locale } from "@/lib/i18n";
+
+export function RecordActionIcon({ name, filled = false }: { name: "like" | "comment" | "share"; filled?: boolean }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" fill={filled ? "currentColor" : "none"}>
+    {name === "like" ? <path d="M12 20.2s-8.4-5-8.4-11a4.6 4.6 0 0 1 8.4-2.7 4.6 4.6 0 0 1 8.4 2.7c0 6-8.4 11-8.4 11Z"/>
+      : name === "comment" ? <path d="M20 11.4a8 8 0 0 1-8 8 8.1 8.1 0 0 1-3.6-.8L4 20l1.3-4.6A8 8 0 1 1 20 11.4Z"/>
+      : <><path d="M12 15V3m-4 4 4-4 4 4"/><path d="M6 11H4v10h16V11h-2"/></>}
+  </svg>;
+}
 
 export function RecordSocialActions({ recordId, userId, initiallyLiked, initialLikes, locale, commentsAllowed = true, unavailable = false }: {
   recordId: string; userId: string; initiallyLiked: boolean; initialLikes: number;
@@ -17,7 +24,6 @@ export function RecordSocialActions({ recordId, userId, initiallyLiked, initialL
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const inFlight = useRef(false);
-  const router = useRouter();
 
   async function toggleLike() {
     if (inFlight.current || unavailable) return;
@@ -32,7 +38,6 @@ export function RecordSocialActions({ recordId, userId, initiallyLiked, initialL
         ? await supabase.from("record_likes").insert({ record_id: recordId, user_id: userId })
         : await supabase.from("record_likes").delete().eq("record_id", recordId).eq("user_id", userId);
       if (dbError) throw dbError;
-      router.refresh();
     } catch {
       setLiked(!next);
       setLikes(n => Math.max(0, n + (next ? -1 : 1)));
@@ -64,15 +69,15 @@ export function RecordSocialActions({ recordId, userId, initiallyLiked, initialL
       <button type="button" onClick={toggleLike} disabled={busy || unavailable}
         className={liked ? "record-social-liked" : ""} aria-pressed={liked}
         aria-label={liked ? (en ? "Unlike record" : "좋아요 취소") : (en ? "Like record" : "좋아요")}>
-        <span aria-hidden="true">{liked ? "♥" : "♡"}</span>
+        <span aria-hidden="true"><RecordActionIcon name="like" filled={liked}/></span>
         <span>{unavailable ? "—" : likes}</span>
       </button>
       {commentsAllowed ? <Link href={`/record/${recordId}#comments`} aria-label={en ? "View comments" : "댓글 보기"}>
-        <span aria-hidden="true">◌</span>
+        <span aria-hidden="true"><RecordActionIcon name="comment"/></span>
         <span>{en ? "Comment" : "댓글"}</span>
       </Link> : <Link href={`/record/${recordId}`}>{en ? "View record" : "기록 보기"}</Link>}
       <button type="button" onClick={shareRecord}>
-        <span aria-hidden="true">↗</span>
+        <span aria-hidden="true"><RecordActionIcon name="share"/></span>
         <span>{copied ? (en ? "Link copied" : "링크 복사됨") : (en ? "Share" : "공유")}</span>
       </button>
     </div>

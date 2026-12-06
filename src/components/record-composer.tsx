@@ -34,6 +34,7 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
   const [err, setErr] = useState("");
   const [incompleteProofRecordId, setIncompleteProofRecordId] = useState<string | null>(null);
   const submitting = useRef(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const domainSelected = useRef(false);
   const router = useRouter();
   const pathname = usePathname();
@@ -77,6 +78,32 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
     };
     void loadLinks();
   }, [open, userId]);
+
+  useEffect(() => {
+    if (!open || pathname.startsWith("/settings")) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const sheet = sheetRef.current;
+    sheet?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !submitting.current) { event.preventDefault(); setOpen(false); }
+      if (event.key !== "Tab" || !sheet) return;
+      const items = Array.from(sheet.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],textarea:not(:disabled),select:not(:disabled),input:not(:disabled),summary'))
+        .filter(el => el.getClientRects().length > 0);
+      const first = items[0], last = items[items.length - 1];
+      if (!first) { event.preventDefault(); sheet.focus(); return; }
+      const current = document.activeElement;
+      if (event.shiftKey && (current === first || current === sheet)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (current === last || current === sheet)) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [open, pathname]);
 
   if (pathname.startsWith("/settings")) return null;
 
@@ -192,8 +219,14 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       </button>
       {open && <div className="overlay" onMouseDown={(e) => { if (e.currentTarget === e.target && !busy) setOpen(false); }}>
-        <div className="sheet composer-v4 composer-media-v9">
-          <div className="grab" />
+        <div className="sheet composer-v4 composer-media-v9" ref={sheetRef} role="dialog" aria-modal="true" aria-labelledby="prof-compose-title" tabIndex={-1}>
+          <div className="grab" aria-hidden="true"/>
+          <header className="prof-compose-head">
+            <h2 id="prof-compose-title">{t.new}</h2>
+            <button type="button" className="icon-btn prof-compose-close" aria-label={messagesFor(locale).common.cancel} disabled={busy} onClick={() => setOpen(false)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+          </header>
           <div className="composer-mode" role="group" aria-label={locale === "en" ? "What would you like to share?" : "어떤 기록을 남길까요?"}>
             <button disabled={busy} className={type === "journey" ? "active" : ""} aria-pressed={type === "journey"} onClick={() => setType("journey")}>{t.record}</button>
             <button disabled={busy} className={type === "proof" ? "active" : ""} aria-pressed={type === "proof"} onClick={() => setType("proof")}>Proof</button>
@@ -205,13 +238,14 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
             <textarea rows={5} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} placeholder={type === "proof" ? t.proofHint : t.journeyHint} disabled={busy}/>
           </label>
           <p className="prof-v20-character-count" aria-live="off">{body.length.toLocaleString()} / 5,000</p>
+          <details className="prof-writing-starters"><summary>{locale === "en" ? "Writing starters" : "기록 시작 문구"}</summary>
           <div className="onboarding-examples" aria-label={locale === "en" ? "Writing starters" : "기록 시작 문구"}>
             {(type === "proof"
               ? (locale === "en" ? ["Today I completed...", "I shipped...", "The result was..."] : ["오늘 완성한 결과는...", "직접 만들어낸 것은...", "이번에 달성한 기록은..."])
               : (locale === "en" ? ["Today I worked on...", "The next thing I want to try is...", "One thing I learned was..."] : ["오늘 진행한 일은...", "다음으로 도전할 것은...", "오늘 새롭게 배운 것은..."])
             ).map(example=><button key={example} className="btn secondary" type="button"
               disabled={busy} onClick={()=>setBody(value=>value ? value+"\n"+example : example)}>{example}</button>)}
-          </div>
+          </div></details>
           {previews.length > 0 && <div className="composer-image-previews">
             {previews.map((preview, i) => <div key={preview.url} className="composer-image-preview">
               {/* eslint-disable-next-line @next/next/no-img-element */}
