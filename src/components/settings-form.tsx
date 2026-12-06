@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { SignOutButton } from "@/components/sign-out-button";
 import { AvatarUploader } from "@/components/avatar-uploader";
 import { messagesFor, type Locale } from "@/lib/i18n";
+import { nonNullFormText } from "@/lib/non-null-form-text";
 
 const domains = [
   ["business", "BUSINESS"],
@@ -79,8 +80,8 @@ export function SettingsForm({ profile, email, locale = "ko" }: { profile: Profi
         .update({
         display_name: displayName,
         handle: handle || null,
-        headline: String(form.get("headline") || "").trim() || null,
-        bio: String(form.get("bio") || "").trim() || null,
+        headline: nonNullFormText(form.get("headline")),
+        bio: nonNullFormText(form.get("bio")),
         affiliation_name: String(form.get("affiliation_name") || "").trim() || null,
         affiliation_role: String(form.get("affiliation_role") || "").trim() || null,
         affiliation_visible: affiliationVisible,
