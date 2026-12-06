@@ -194,13 +194,17 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
       {open && <div className="overlay" onMouseDown={(e) => { if (e.currentTarget === e.target && !busy) setOpen(false); }}>
         <div className="sheet composer-v4 composer-media-v9">
           <div className="grab" />
-          <div className="composer-mode" role="tablist" aria-label={t.record}>
-            <button disabled={busy} className={type === "journey" ? "active" : ""} onClick={() => setType("journey")}>{t.record}</button>
-            <button disabled={busy} className={type === "proof" ? "active" : ""} onClick={() => setType("proof")}>Proof</button>
+          <div className="composer-mode" role="group" aria-label={locale === "en" ? "What would you like to share?" : "어떤 기록을 남길까요?"}>
+            <button disabled={busy} className={type === "journey" ? "active" : ""} aria-pressed={type === "journey"} onClick={() => setType("journey")}>{t.record}</button>
+            <button disabled={busy} className={type === "proof" ? "active" : ""} aria-pressed={type === "proof"} onClick={() => setType("proof")}>Proof</button>
           </div>
+          <p className="prof-v20-composer-guidance" aria-live="polite">{type === "proof"
+            ? (locale === "en" ? "Proof is what you achieved — a result, milestone or finished work." : "Proof는 완료한 결과와 성과를 남기는 기록이에요.")
+            : (locale === "en" ? "Journey is what you're doing — even small steps count." : "Journey는 진행한 과정과 오늘의 작은 행동을 남기는 기록이에요.")}</p>
           <label className="field composer-body">{type === "proof" ? t.achieved : t.doing}
             <textarea rows={5} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} placeholder={type === "proof" ? t.proofHint : t.journeyHint} disabled={busy}/>
           </label>
+          <p className="prof-v20-character-count" aria-live="off">{body.length.toLocaleString()} / 5,000</p>
           <div className="onboarding-examples" aria-label={locale === "en" ? "Writing starters" : "기록 시작 문구"}>
             {(type === "proof"
               ? (locale === "en" ? ["Today I completed...", "I shipped...", "The result was..."] : ["오늘 완성한 결과는...", "직접 만들어낸 것은...", "이번에 달성한 기록은..."])
@@ -234,6 +238,7 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
             {teamId && <option value="team">{t.team}</option>}
             <option value="private">{t.private}</option>
           </select></label>
+          <p className="prof-v20-visibility-help">{locale === "en" ? "Check visibility before posting. Public updates can be viewed by other members." : "게시 전에 공개 범위를 확인하세요. 전체 공개 기록은 다른 사용자에게 보일 수 있어요."}</p>
           <label className="field compact-field">{t.domain}<select value={domain} onChange={(e) => { setDomain(e.target.value); domainSelected.current = true; }} disabled={busy}>{domains.map((x) => <option key={x} value={x}>{x.toUpperCase()}</option>)}</select></label>
           {err && <div className="error notice" role="alert">{err}</div>}
           {incompleteProofRecordId && <Link href={`/record/${incompleteProofRecordId}`} className="inline-action">

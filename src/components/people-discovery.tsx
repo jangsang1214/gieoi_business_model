@@ -133,6 +133,11 @@ export async function PeopleDiscovery({
       </div>
       <span className="people-discovery-count">{en?"People: ":"대상 "}{filtered.length}</span>
     </header>
+    <div className="prof-v20-discovery-how" aria-label={en?"How recommendations work":"사람 탐색 사용 방법"}>
+      <div><b>01</b><span>{en?"Review public activity":"공개 활동 확인"}</span></div>
+      <div><b>02</b><span>{en?"Open the evidence":"추천 근거 살펴보기"}</span></div>
+      <div><b>03</b><span>{en?"Follow or message":"팔로우·메시지로 연결"}</span></div>
+    </div>
     <nav className="people-discovery-views" aria-label={en?"Recommendation preferences":"추천 보기"}>
       {([
         ["recommended",en?"Recommended":"추천"],

@@ -11,10 +11,11 @@ const desktopItems = [
   ["/profile", "profile", "profile"],
 ] as const;
 
+// Five core destinations on small screens; Opportunities remain under Explore.
 const mobileItems = [
   ["/", "home", "home"], ["/explore", "explore", "search"],
-  ["/team", "team", "team"], ["/opportunity", "opportunity", "opportunity"],
-  ["/messages", "messages", "message"], ["/profile", "profile", "profile"],
+  ["/team", "team", "team"], ["/messages", "messages", "message"],
+  ["/profile", "profile", "profile"],
 ] as const;
 
 function NavIcon({ name }: { name: string }) {

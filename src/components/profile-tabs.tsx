@@ -15,6 +15,17 @@ export function ProfileTabs({ sections }: { sections: ProfileSection[] }) {
         role="tab" aria-selected={selected.id===section.id}
         aria-controls={`profile-panel-${section.id}`}
         className={selected.id===section.id?"active":""}
+        tabIndex={selected.id===section.id?0:-1}
+        onKeyDown={event=>{
+          if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
+          event.preventDefault();
+          const index=sections.findIndex(item=>item.id===section.id);
+          const nextIndex=event.key==="Home"?0:event.key==="End"?sections.length-1
+            :(index+(event.key==="ArrowRight"?1:-1)+sections.length)%sections.length;
+          setActive(sections[nextIndex].id);
+          const tabs=event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+          tabs?.[nextIndex]?.focus();
+        }}
         onClick={()=>setActive(section.id)}>{section.label}</button>)}
     </nav>
     <div role="tabpanel" id={`profile-panel-${selected.id}`}

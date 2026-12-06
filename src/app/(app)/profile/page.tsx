@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RecordMedia } from "@/components/record-media";
 import { requireUser } from "@/lib/auth";
 import { GoalForm } from "@/components/goal-form";
+import { ComposeInlineButton } from "@/components/compose-inline-button";
 import { DirectionEditor } from "@/components/direction-editor";
 import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -30,6 +31,7 @@ export default async function Profile() {
   if(!p) return <div className="empty"><h3>프로필을 불러오지 못했습니다.</h3></div>;
   const displayName=p.display_name||"당신의 삶";
   const goalCount=(goals||[]).filter((g:any)=>g.status==="active").length;
+  const currentGoal=(goals||[]).find((goal:any)=>goal.status==="active");
   const verifiedCount=(proofs||[]).filter((x:any)=>(x.proof_provenance||[]).some((pr:any)=>
     ["connected","team_confirmed","organization_verified"].includes(pr.kind)&&Boolean(pr.verified_at))).length;
   const affiliation=p.affiliation_visible&&p.affiliation_name?
@@ -100,12 +102,35 @@ export default async function Profile() {
         <div><strong>{memberships?.length||0}</strong><span>TEAM</span></div>
         <div><strong>{verifiedCount}</strong><span>Verified</span></div>
       </div>
-      <div className="profile-toolbar"><GoalForm userId={userId}/><DirectionEditor userId={userId} initial={dir}/></div>
+      <div className="profile-toolbar"><GoalForm userId={userId}/><ComposeInlineButton/><DirectionEditor userId={userId} initial={dir}/></div>
     </header>
-    <section className="trajectory-panel">
-      <div className="section-title-row"><div><span>CURRENT</span><h2>{dir?.stage||"지금의 방향"}</h2></div></div>
-      <div className="direction-tags">{dir?.future_tags?.length ? dir.future_tags.slice(0,5).map((x:string)=><span key={x}>{x}</span>) : <span>방향을 추가해보세요.</span>}</div>
+    <section className="prof-v20-trajectory" aria-labelledby="prof-v20-trajectory-title">
+      <header className="prof-v20-trajectory-heading">
+        <span>YOUR TRAJECTORY</span>
+        <h2 id="prof-v20-trajectory-title">목표에서 과정으로, 과정에서 결과로.</h2>
+        <p>내가 향하는 방향과 지금까지 쌓은 기록을 함께 보여주세요.</p>
+      </header>
+      <div className="prof-v20-trajectory-grid">
+        <div className="prof-v20-trajectory-feature">
+          <span className="prof-v20-mini-label">01 / GOAL · 나의 목표</span>
+          <h3>{currentGoal?.title || "이루고 싶은 첫 Goal을 만들어 보세요."}</h3>
+          <p>{currentGoal ? "지금 이 목표를 향해 가고 있어요." : "시작은 목표 하나면 충분해요."}</p>
+          <Link href={currentGoal ? `/goal/${currentGoal.id}` : "/profile?create=goal"} className="prof-v20-text-link">{currentGoal ? "목표 살펴보기" : "첫 Goal 만들기"} ↗</Link>
+        </div>
+        <div className="prof-v20-trajectory-feature">
+          <span className="prof-v20-mini-label">02 / JOURNEY · 나의 과정</span>
+          <h3>지금 하고 있는 일을 기록하세요.</h3>
+          <p>오늘의 작은 행동도 나중에는 분명한 이야기가 됩니다.</p>
+          <ComposeInlineButton label="Journey 기록하기"/>
+        </div>
+      </div>
+      {(dir?.stage || dir?.future_tags?.length) ? <div className="prof-v20-direction-footer">
+        <span>MY DIRECTION</span>
+        <strong>{dir?.stage || "지금의 방향"}</strong>
+        <div className="direction-tags">{(dir?.future_tags || []).slice(0,5).map((x:string)=><span key={x}>{x}</span>)}</div>
+      </div> : null}
     </section>
-    <ProfileTabs sections={sections}/>
+    <ProfileTabs sections={[sections[1],sections[0],...sections.slice(2)]}/>
+
   </>;
 }
