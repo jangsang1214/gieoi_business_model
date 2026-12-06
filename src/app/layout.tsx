@@ -20,6 +20,7 @@ import "./i18n.css";
 import "./public.css";
 import "./social-privacy.css";
 import "./v20.css";
+import "./prof-polish.css";
 import { getLocale } from "@/lib/i18n-server";
 
 const sans = Noto_Sans_KR({

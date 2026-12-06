@@ -93,9 +93,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
             <Link href={profileHref} className="avatar-link"><ProfileAvatar userId={r.profiles?.avatar_url ? r.author_id : null} name={r.profiles?.display_name} version={r.profiles?.avatar_url}/></Link>
             <div className="grow">
               <div className="post-user-line"><Link href={profileHref}><b>{r.profiles?.display_name || r.profiles?.handle || t.common.unknownUser}</b></Link>{r.profiles?.handle && <span>@{r.profiles.handle}</span>}</div>
-              <div className="meta">{new Date(r.occurred_at).toLocaleDateString("ko-KR")}</div>
+              <div className="meta">{new Date(r.occurred_at).toLocaleDateString(locale === "en" ? "en-US" : "ko-KR")}</div>
             </div>
-            <div className="type-tag">{String(r.domain).toUpperCase()}{r.type === "proof" && <span>PROOF</span>}</div>
+            <div className="type-tag">{String(r.domain).toUpperCase()}<span>{r.type === "proof" ? "PROOF" : "JOURNEY"}</span></div>
           </div>
           <div className="post-copy">
             <p>{r.body}</p>

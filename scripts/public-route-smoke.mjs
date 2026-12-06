@@ -74,6 +74,21 @@ try {
 
   console.log("PASS: language preference validation and origin check");
 
+  const comparison = await request("/ui-review");
+  assert.equal(comparison.status, 200, "UI comparison is available without test credentials");
+  const comparisonHtml = await comparison.text();
+  assert.match(comparisonHtml, /기존 UI/);
+  assert.match(comparisonHtml, /개선 UI/);
+  for (const style of ["before","after"]) {
+    const sample = await request("/ui-review/sample?style="+style);
+    assert.equal(sample.status, 200, "synthetic fixture is public");
+    const html = await sample.text();
+    assert.match(html, /DESIGN REVIEW/);
+    assert.match(html, /나의 첫 프로젝트 출시/);
+    assert.match(html, /Studio 03|studio.yoon/);
+  }
+  console.log("PASS: isolated before/after UI review and sample fixture");
+
   const exportResponse = await request("/api/account/export");
   assert.equal(exportResponse.status, 401, "personal data export must require authentication");
   console.log("PASS: personal data export denies anonymous access");

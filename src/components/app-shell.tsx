@@ -8,7 +8,7 @@ import { messagesFor, type Locale } from "@/lib/i18n";
 export function AppShell({ children, userId, unreadCount = 0, locale }: { children: React.ReactNode; userId: string; unreadCount?: number; locale: Locale }) {
   const t = messagesFor(locale);
   return (
-    <div className="app-frame">
+    <div className="app-frame prof-polish">
       <NotificationRealtime userId={userId} />
       <aside className="desktop-rail">
         <Link href="/" className="rail-brand" aria-label={`Prof. ${t.nav.home}`}>Prof.</Link>
