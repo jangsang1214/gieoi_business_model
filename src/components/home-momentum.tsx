@@ -33,9 +33,9 @@ export function HomeMomentum({
   const steps = en ? ["Interests","Goal","Journey","People"] : ["관심 분야","목표","기록","연결"];
   const done = [progress.hasDomain,progress.hasGoal,progress.hasRecord,progress.hasFollowing];
 
-  return <section className="prof-v20-momentum" aria-labelledby="prof-v20-momentum-title">
+  return <section className={`prof-v20-momentum prof-v21-${data.stage}`} aria-labelledby="prof-v20-momentum-title">
     <div className="prof-v20-momentum-top">
-      <span>PROF. YOUR LIFE.</span>
+      <span>{en ? "YOUR TRAJECTORY" : "오늘의 방향"}</span>
       <span>{en ? "YOUR NEXT STEP" : "나의 다음 단계"}</span>
     </div>
     <div className="prof-v20-momentum-copy">

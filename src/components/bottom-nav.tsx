@@ -11,11 +11,10 @@ const desktopItems = [
   ["/profile", "profile", "profile"],
 ] as const;
 
-// Five core destinations on small screens; Opportunities remain under Explore.
+// Four navigation destinations and one central compose action. TEAM and Opportunity stay in Explore.
 const mobileItems = [
   ["/", "home", "home"], ["/explore", "explore", "search"],
-  ["/team", "team", "team"], ["/messages", "messages", "message"],
-  ["/profile", "profile", "profile"],
+  ["/messages", "messages", "message"], ["/profile", "profile", "profile"],
 ] as const;
 
 function NavIcon({ name }: { name: string }) {
@@ -28,18 +27,20 @@ function NavIcon({ name }: { name: string }) {
   return <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 20c.4-4.5 2.8-7 6.5-7s6.1 2.5 6.5 7"/></svg>;
 }
 
-function activeFor(path: string, href: string) {
-  return href === "/" ? path === "/" : path.startsWith(href);
+function activeFor(path: string, href: string, mobile = false) {
+  if (mobile && href === "/explore") return ["/explore","/team","/opportunity"].some(base => path === base || path.startsWith(base + "/"));
+  if (mobile && href === "/profile") return ["/profile","/goal","/proof","/settings"].some(base => path === base || path.startsWith(base + "/"));
+  return href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
 }
 
 function ActiveLink({ href, label, icon, locale }: { href: string; label: string; icon: string; locale: Locale }) {
   const t = messagesFor(locale);
   const path = usePathname();
-  const active = activeFor(path, href);
+  const active = activeFor(path, href, true);
   return (
     <Link href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
-      <span className="nav-icon"><NavIcon name={icon} /></span>
-      <span>{t.nav[label as keyof typeof t.nav]}</span>
+      <span className="nav-icon" aria-hidden="true"><NavIcon name={icon} /></span>
+      <span>{label === "profile" && locale === "ko" ? "프로필" : t.nav[label as keyof typeof t.nav]}</span>
     </Link>
   );
 }
@@ -49,7 +50,7 @@ export function DesktopNav({ locale }: { locale: Locale }) {
   const path = usePathname();
   return (
     <>
-      <nav className="rail-nav" aria-label="주요 메뉴">
+      <nav className="rail-nav" aria-label={locale === "en" ? "Main navigation" : "주요 메뉴"}>
         {desktopItems.map(([href, label, icon]) => {
           const active = activeFor(path, href);
           return (
@@ -73,8 +74,14 @@ export function DesktopNav({ locale }: { locale: Locale }) {
 
 export function BottomNav({ locale }: { locale: Locale }) {
   return (
-    <nav className="bottom-nav" aria-label="주요 메뉴">
-      {mobileItems.map(([href, label, icon]) => <ActiveLink key={href} href={href} label={label} icon={icon} locale={locale} />)}
+    <nav className="bottom-nav" aria-label={locale === "en" ? "Main navigation" : "주요 메뉴"}>
+      {mobileItems.slice(0, 2).map(([href, label, icon]) => <ActiveLink key={href} href={href} label={label} icon={icon} locale={locale} />)}
+      <button type="button" className="prof-nav-compose" aria-haspopup="dialog"
+        onClick={() => window.dispatchEvent(new CustomEvent("gieoi:compose", {detail:{type:"journey"}}))}>
+        <span className="prof-nav-compose-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span>{locale === "en" ? "Record" : "기록"}</span>
+      </button>
+      {mobileItems.slice(2).map(([href, label, icon]) => <ActiveLink key={href} href={href} label={label} icon={icon} locale={locale} />)}
     </nav>
   );
 }

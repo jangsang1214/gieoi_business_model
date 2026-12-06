@@ -103,6 +103,7 @@ export default async function Profile() {
         <div><strong>{verifiedCount}</strong><span>Verified</span></div>
       </div>
       <div className="profile-toolbar"><GoalForm userId={userId}/><ComposeInlineButton/><DirectionEditor userId={userId} initial={dir}/></div>
+      <div className="prof-profile-links"><Link href="/team">내 TEAM <span aria-hidden="true">↗</span></Link><Link href="/opportunity">기회 <span aria-hidden="true">↗</span></Link></div>
     </header>
     <section className="prof-v20-trajectory" aria-labelledby="prof-v20-trajectory-title">
       <header className="prof-v20-trajectory-heading">

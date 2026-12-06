@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <section className="login-entry login-entry-v16">
         <div className="login-entry-inner">
           <div className="login-locale"><LocaleSwitcher locale={locale} compact /></div>
-          <div className="login-mobile-brand">Prof.</div>
+          <div className="login-mobile-brand">Prof.<p>{locale === "en" ? "Build your story. Find your people." : "쌓아가는 삶, 함께할 사람."}</p></div>
           <div className="login-entry-head login-entry-head-v16">
             <h2>{t.welcome}</h2>
             <p>{t.subtitle}</p>

@@ -195,6 +195,12 @@ export default async function ExplorePage({searchParams}:{searchParams:Promise<F
       <button type="submit" className="explore-search-submit-v16">{t.common.search}</button>
     </form>
 
+    <div className="prof-explore-shortcuts" aria-label={en ? "Find people and opportunities" : "사람과 기회 찾기"}>
+      <Link href="/explore?kind=person"><span aria-hidden="true">◎</span><b>{en ? "People" : "사람"}</b><small>{en ? "Find your people" : "같은 방향의 사람"}</small></Link>
+      <Link href="/team"><span aria-hidden="true">♧</span><b>TEAM</b><small>{en ? "Build together" : "함께할 팀"}</small></Link>
+      <Link href="/opportunity"><span aria-hidden="true">↗</span><b>{en ? "Opportunity" : "기회"}</b><small>{en ? "Find your next step" : "새로운 프로젝트"}</small></Link>
+    </div>
+
     <div className="explore-filter-stack explore-filter-v16">
       <nav className="explore-kind-tabs" aria-label={en ? "Discover types" : "탐색 유형"}>
         {[

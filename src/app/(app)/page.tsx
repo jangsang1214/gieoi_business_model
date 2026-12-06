@@ -62,13 +62,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         progress={{hasDomain:Boolean(me?.primary_domains?.length),hasGoal:Boolean(myGoals?.length),
           hasRecord:Boolean(myRecordCount),hasFollowing:Boolean(following?.length)}}
         currentGoalTitle={myGoals?.[0]?.title}/>
-      {Boolean(myGoals?.length) && <div className="prof-v20-create-section">
+      {Boolean(myGoals?.length) && <div className="prof-v20-create-section prof-v21-secondary-compose">
         <div className="prof-v20-section-heading">
           <div><span>JOURNEY / PROOF</span><h2>{locale==="en"?"Keep your story moving":"오늘의 과정을 남겨보세요"}</h2></div>
           <Link href="/profile?create=goal">{locale==="en"?"Add Goal":"Goal 추가"} ↗</Link>
         </div>
         <FeedPrompt locale={locale} />
       </div>}
+      <div className="prof-v21-home-links" aria-label={locale === "en" ? "Your network" : "나의 연결"}>
+        <Link href="/explore?kind=person"><span aria-hidden="true">◎</span>{locale === "en" ? "People" : "사람"}</Link>
+        <Link href="/team"><span aria-hidden="true">♧</span>TEAM</Link>
+        <Link href="/opportunity"><span aria-hidden="true">↗</span>{locale === "en" ? "Opportunities" : "기회"}</Link>
+      </div>
       <div className="prof-v20-feed-label">
         <div><span>DISCOVER / FEED</span><h2>{locale==="en"?"What people are building":"지금 사람들이 쌓아가는 것"}</h2></div>
         <Link href="/explore?kind=person">{locale==="en"?"Discover people":"사람 발견하기"} ↗</Link>
