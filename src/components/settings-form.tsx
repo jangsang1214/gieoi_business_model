@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { SignOutButton } from "@/components/sign-out-button";
 import { AvatarUploader } from "@/components/avatar-uploader";
 import { messagesFor, type Locale } from "@/lib/i18n";
+import { nonNullFormText } from "@/lib/non-null-form-text";
 
 const domains = [
   ["business", "BUSINESS"],
@@ -79,8 +80,8 @@ export function SettingsForm({ profile, email, locale = "ko" }: { profile: Profi
         .update({
         display_name: displayName,
         handle: handle || null,
-        headline: String(form.get("headline") || "").trim() || null,
-        bio: String(form.get("bio") || "").trim() || null,
+        headline: nonNullFormText(form.get("headline")),
+        bio: nonNullFormText(form.get("bio")),
         affiliation_name: String(form.get("affiliation_name") || "").trim() || null,
         affiliation_role: String(form.get("affiliation_role") || "").trim() || null,
         affiliation_visible: affiliationVisible,
@@ -94,7 +95,10 @@ export function SettingsForm({ profile, email, locale = "ko" }: { profile: Profi
       .maybeSingle();
 
       if (error || !data) {
-        setMessage(en ? "Couldn't save your profile. Please try again." : "프로필을 저장하지 못했습니다. 다시 시도해 주세요.");
+        setMessage(error?.code === "23505"
+          ? (en ? "This profile ID is already taken. Please choose another." : "이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.")
+          : (en ? "Couldn't save your profile. Please try again." : "프로필을 저장하지 못했습니다. 다시 시도해 주세요.")
+            + (error?.code ? ` (${error.code})` : ""));
         return;
       }
       setMessage(t.success);

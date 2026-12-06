@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import { nonNullFormText } from "@/lib/non-null-form-text";
 
 const allowedDomains = new Set(["business", "workout", "create", "study", "career", "lifestyle"]);
 
@@ -31,12 +32,12 @@ export function GoalForm({ userId }: { userId: string }) {
         owner_id: userId,
         domain,
         title,
-        why: String(values.get("why") ?? "").trim() || null,
+        why: nonNullFormText(values.get("why")),
         visibility: "public",
         status: "active",
       });
       if (insertError) {
-        setError("Goal을 저장하지 못했습니다. 입력 내용은 유지되니 다시 시도해 주세요.");
+        setError("Goal을 저장하지 못했습니다. 입력 내용은 유지되니 다시 시도해 주세요." + (insertError.code ? ` (${insertError.code})` : ""));
         return;
       }
       setDraft("");
