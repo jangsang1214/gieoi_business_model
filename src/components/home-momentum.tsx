@@ -24,8 +24,8 @@ const copy: Record<Locale,Record<HomeStage,Copy>> = {
 };
 
 export function HomeMomentum({
-  locale, progress, currentGoalTitle,
-}: { locale: Locale; progress: HomeProgressInput; currentGoalTitle?: string | null }) {
+  locale, progress, currentGoalTitle, review = false,
+}: { locale: Locale; progress: HomeProgressInput; currentGoalTitle?: string | null; review?: boolean }) {
   const data = getHomeProgress(progress);
   const c = copy[locale][data.stage];
   const en = locale === "en";
@@ -45,8 +45,8 @@ export function HomeMomentum({
       {currentGoalTitle && <p className="prof-v20-active-goal"><span>{en?"IN PROGRESS":"진행 중인 Goal"}</span><b>{currentGoalTitle}</b></p>}
       <div className="prof-v20-primary-row">
         {c.compose ? <button type="button" onClick={openJourney} className="prof-v20-primary-action">{c.action} <span aria-hidden="true">↗</span></button>
-          : <Link href={c.href!} className="prof-v20-primary-action">{c.action} <span aria-hidden="true">↗</span></Link>}
-        <Link href="/opportunity" className="prof-v20-secondary-action">{en?"Explore opportunities":"기회 둘러보기"} <span aria-hidden="true">↗</span></Link>
+          : <Link prefetch={review ? false : undefined} href={c.href!} className="prof-v20-primary-action">{c.action} <span aria-hidden="true">↗</span></Link>}
+        <Link prefetch={review ? false : undefined} href="/opportunity" className="prof-v20-secondary-action">{en?"Explore opportunities":"기회 둘러보기"} <span aria-hidden="true">↗</span></Link>
       </div>
     </div>
     <div className="prof-v20-momentum-foot">

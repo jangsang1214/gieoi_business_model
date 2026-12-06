@@ -46,7 +46,7 @@ export default async function Messages({searchParams}:{searchParams:Promise<{tab
           :<ProfileAvatar userId={person?.avatar_url?other:null} name={name} version={person?.avatar_url}/>}
         <div className="grow"><b>{name}</b><p>{c.last_body||t.messages.start}</p></div>
         <div className="prof-inbox-end-v19">
-          <time>{new Date(c.last_activity_at||c.created_at).toLocaleDateString("ko-KR")}</time>
+          <time>{new Date(c.last_activity_at||c.created_at).toLocaleDateString(locale === "en" ? "en-US" : "ko-KR")}</time>
           {unread>0&&<span className="inbox-unread-v19" aria-label={`읽지 않은 메시지 ${unread}개`}>{unread>99?"99+":unread}</span>}
         </div>
       </Link>;

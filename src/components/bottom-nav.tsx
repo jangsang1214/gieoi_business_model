@@ -18,7 +18,7 @@ const mobileItems = [
   ["/profile", "profile", "profile"],
 ] as const;
 
-function NavIcon({ name }: { name: string }) {
+export function NavIcon({ name }: { name: string }) {
   if (name === "home") return <svg viewBox="0 0 24 24"><path d="M3.8 10.5 12 3.6l8.2 6.9v9H15v-5.1H9v5.1H3.8z"/></svg>;
   if (name === "search") return <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.2 4.2"/></svg>;
   if (name === "team") return <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3.5 19c.4-4 2.6-6 5.5-6s5.1 2 5.5 6M14 14c3.5 0 5.4 1.8 5.8 5"/></svg>;
@@ -29,13 +29,13 @@ function NavIcon({ name }: { name: string }) {
 }
 
 function activeFor(path: string, href: string) {
-  return href === "/" ? path === "/" : path.startsWith(href);
+  return href === "/" ? path === "/" : (path === href || path.startsWith(`${href}/`));
 }
 
 function ActiveLink({ href, label, icon, locale }: { href: string; label: string; icon: string; locale: Locale }) {
   const t = messagesFor(locale);
   const path = usePathname();
-  const active = activeFor(path, href);
+  const active = activeFor(path, href) || (href === "/explore" && activeFor(path, "/opportunity"));
   return (
     <Link href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
       <span className="nav-icon"><NavIcon name={icon} /></span>
