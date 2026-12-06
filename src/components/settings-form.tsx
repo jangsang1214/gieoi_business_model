@@ -95,7 +95,10 @@ export function SettingsForm({ profile, email, locale = "ko" }: { profile: Profi
       .maybeSingle();
 
       if (error || !data) {
-        setMessage(en ? "Couldn't save your profile. Please try again." : "프로필을 저장하지 못했습니다. 다시 시도해 주세요.");
+        setMessage(error?.code === "23505"
+          ? (en ? "This profile ID is already taken. Please choose another." : "이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.")
+          : (en ? "Couldn't save your profile. Please try again." : "프로필을 저장하지 못했습니다. 다시 시도해 주세요.")
+            + (error?.code ? ` (${error.code})` : ""));
         return;
       }
       setMessage(t.success);
