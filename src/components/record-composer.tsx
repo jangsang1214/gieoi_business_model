@@ -33,6 +33,8 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [incompleteProofRecordId, setIncompleteProofRecordId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const submitting = useRef(false);
   const domainSelected = useRef(false);
   const router = useRouter();
@@ -40,10 +42,12 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
 
   useEffect(() => {
     const openComposer = (event: Event) => {
+      if (submitting.current) return;
       const detail = (event as CustomEvent<{ type?: string; goalId?: string; teamId?: string }>).detail;
       setType(detail?.type && types.includes(detail.type) ? detail.type : "journey");
       setGoalId(detail?.goalId || "");
       setTeamId(detail?.teamId || "");
+      if (!detail?.teamId) setVisibility(value => value === "team" ? "public" : value);
       setIncompleteProofRecordId(null);
       setOpen(true);
     };
@@ -78,7 +82,39 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
     void loadLinks();
   }, [open, userId]);
 
-  if (pathname.startsWith("/settings")) return null;
+  useEffect(() => {
+    if (!open) return;
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      returnFocus.current?.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !submitting.current) {
+        event.preventDefault();
+        setOpen(false);
+      }
+      if (event.key !== "Tab") return;
+      const focusables = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]'
+      ) ?? []).filter(element => element.getClientRects().length > 0);
+      if (!focusables.length) { event.preventDefault(); dialogRef.current?.focus(); return; }
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (!focusables.includes(document.activeElement as HTMLElement) || (event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   function addFiles(event: React.ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files || []);
@@ -188,12 +224,16 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
 
   return (
     <>
-      <button className="fab" onClick={() => { setType("journey"); setIncompleteProofRecordId(null); setOpen(true); }} aria-label={t.new}>
+      <button type="button" className={`fab${pathname.startsWith("/settings") ? " prof-fab-hidden" : ""}`} onClick={() => { setType("journey"); setIncompleteProofRecordId(null); setOpen(true); }} aria-label={t.new}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       </button>
       {open && <div className="overlay" onMouseDown={(e) => { if (e.currentTarget === e.target && !busy) setOpen(false); }}>
-        <div className="sheet composer-v4 composer-media-v9">
-          <div className="grab" />
+        <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="prof-compose-title" className="sheet composer-v4 composer-media-v9">
+          <div className="prof-compose-head">
+            <button type="button" className="prof-compose-close" aria-label={messagesFor(locale).common.cancel} disabled={busy} onClick={() => setOpen(false)}><span aria-hidden="true">×</span></button>
+            <h2 id="prof-compose-title">{locale === "en" ? "New record" : "새 기록"}</h2>
+            <button type="button" className="btn primary prof-compose-publish" onClick={submit} disabled={busy || Boolean(incompleteProofRecordId) || (!body.trim() && !files.length)}>{busy ? t.upload : messagesFor(locale).common.post}</button>
+          </div>
           <div className="composer-mode" role="group" aria-label={locale === "en" ? "What would you like to share?" : "어떤 기록을 남길까요?"}>
             <button disabled={busy} className={type === "journey" ? "active" : ""} aria-pressed={type === "journey"} onClick={() => setType("journey")}>{t.record}</button>
             <button disabled={busy} className={type === "proof" ? "active" : ""} aria-pressed={type === "proof"} onClick={() => setType("proof")}>Proof</button>
@@ -244,9 +284,9 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
           {incompleteProofRecordId && <Link href={`/record/${incompleteProofRecordId}`} className="inline-action">
             {locale === "en" ? "Review the published record" : "게시된 기록 확인"} →
           </Link>}
-          <div className="row composer-actions">
+          <div className="row composer-actions prof-compose-bottom-actions">
             <button className="btn secondary full" disabled={busy} onClick={() => setOpen(false)}>{messagesFor(locale).common.cancel}</button>
-            <button className="btn primary full" onClick={submit} disabled={busy || Boolean(incompleteProofRecordId) || (!body.trim() && !files.length)}>{busy ? t.upload : messagesFor(locale).common.post}</button>
+            <button type="button" className="btn primary full" onClick={submit} disabled={busy || Boolean(incompleteProofRecordId) || (!body.trim() && !files.length)}>{busy ? t.upload : messagesFor(locale).common.post}</button>
           </div>
         </div>
       </div>}

@@ -74,6 +74,14 @@ try {
 
   console.log("PASS: language preference validation and origin check");
 
+  const designResponse = await request("/ui-preview");
+  assert.equal(designResponse.status, 200, "design-only mock must be accessible without a QA account");
+  const designHtml = await designResponse.text();
+  assert.match(designHtml, /DESIGN PREVIEW/);
+  assert.match(designHtml, /예시 데이터/);
+  assert.match(designHtml, /오늘의 기록 남기기/);
+  console.log("PASS: isolated synthetic UI preview loads without authentication");
+
   const exportResponse = await request("/api/account/export");
   assert.equal(exportResponse.status, 401, "personal data export must require authentication");
   console.log("PASS: personal data export denies anonymous access");

@@ -16,13 +16,16 @@ export default async function Thread({ params }: { params: Promise<{ id: string 
   if (!conv) notFound();
   const { data: messages } = await supabase.from("messages").select("id,body,sender_id,created_at,message_type,payload").eq("conversation_id", id).order("created_at",{ascending:false}).limit(100);
 
+  const peerId = conv.kind === "dm" ? (conv.participant_ids || []).find((value: string) => value !== userId) : null;
+  const { data: peer } = peerId ? await supabase.from("profiles").select("display_name,handle").eq("id", peerId).maybeSingle() : { data: null };
+  const title = (conv as any).teams?.name || peer?.display_name || peer?.handle || conv.title || (locale === "en" ? "Direct message" : "개인 메시지");
   return <>
     <MessageThreadRealtime conversationId={id}/>
     <header className="utility-head thread-head">
-      <div><Link href="/messages" className="meta">← {t.title}</Link><h1>{(conv as any).teams?.name || conv.title || "Direct Message"}</h1></div>
+      <div><Link href="/messages" className="meta">← {t.title}</Link><h1>{title}</h1></div>
       {(conv as any).team_id && <Link href={`/team/${(conv as any).team_id}`} className="btn secondary">{t.teamView}</Link>}
     </header>
-    <div className="message-list">{messages?.slice().reverse().map((m: any) => {
+    <div className="message-list" aria-label={t.title}>{messages?.slice().reverse().map((m: any) => {
       const proposalTeamId = m.message_type === "team_proposal" ? m.payload?.team_id : null;
       const proposalTeamName = m.message_type === "team_proposal" ? m.payload?.team_name : null;
       const inquiryId = m.message_type === "opportunity_inquiry" && typeof m.payload?.opportunity_id === "string"

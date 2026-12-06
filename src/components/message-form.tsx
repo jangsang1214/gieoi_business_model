@@ -25,7 +25,7 @@ export function MessageForm({ conversationId, userId, locale = "ko" }: { convers
   }
 
   return <form className="message-compose" onSubmit={submit}>
-    <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.writePlaceholder} disabled={busy} maxLength={4000} />
+    <input aria-label={t.writePlaceholder} value={text} onChange={(e) => setText(e.target.value)} placeholder={t.writePlaceholder} disabled={busy} maxLength={4000} />
     <button className="btn primary" type="submit" disabled={busy || !text.trim()}>{busy ? t.sending : t.send}</button>
     {error && <div role="alert" className="error notice">{error}</div>}
   </form>;
