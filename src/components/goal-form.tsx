@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import { nonNullFormText } from "@/lib/non-null-form-text";
 
 const allowedDomains = new Set(["business", "workout", "create", "study", "career", "lifestyle"]);
 
@@ -31,7 +32,7 @@ export function GoalForm({ userId }: { userId: string }) {
         owner_id: userId,
         domain,
         title,
-        why: String(values.get("why") ?? "").trim() || null,
+        why: nonNullFormText(values.get("why")),
         visibility: "public",
         status: "active",
       });
