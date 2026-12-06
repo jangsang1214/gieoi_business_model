@@ -58,11 +58,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
   return (
     <>
-      <header className="utility-head feed-head">
-        <div><h1>{t.home.title}</h1><p>{t.home.subtitle}</p></div>
-        <span className="live-mark"><i /> LIVE</span>
-      </header>
-
       <HomeMomentum locale={locale}
         progress={{hasDomain:Boolean(me?.primary_domains?.length),hasGoal:Boolean(myGoals?.length),
           hasRecord:Boolean(myRecordCount),hasFollowing:Boolean(following?.length)}}
