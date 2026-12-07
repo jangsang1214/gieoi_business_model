@@ -67,7 +67,7 @@ reset role;set role anon; select set_config('request.jwt.claim.sub','',false);
 do $$ begin if (select count(*) from public.prof_share_excerpt('00000000-0000-4000-8000-000000000040'))<>1 then raise exception 'FAIL: opt-in unavailable';end if;end $$;
 reset role;set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
 update public.records set body='updated' where id='00000000-0000-4000-8000-000000000040';
-do $ begin if (select description from public.proofs where record_id='00000000-0000-4000-8000-000000000040')<>'updated' then raise exception 'FAIL: stale proof body';end if;end $;
+do $$ begin if (select description from public.proofs where record_id='00000000-0000-4000-8000-000000000040')<>'updated' then raise exception 'FAIL: stale proof body';end if;end $$;
 reset role;set role anon; select set_config('request.jwt.claim.sub','',false);
 do $$ begin if exists(select 1 from public.prof_share_excerpt('00000000-0000-4000-8000-000000000040')) then raise exception 'FAIL: edited text still shared';end if;end $$;
 reset role;set role authenticated;select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
