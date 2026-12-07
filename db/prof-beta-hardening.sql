@@ -244,6 +244,50 @@ drop trigger if exists prof_sync_linked_proof on public.records;
 create trigger prof_sync_linked_proof after update of body,visibility on public.records
 for each row execute function private.prof_sync_linked_proof();
 
+-- Server-owned creation timestamps; user-supplied historic occurrence time is
+-- separate from the actual creation time used for activation and retention.
+create or replace function private.prof_guard_created_at() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ if current_user in ('authenticated','anon') then
+   if tg_op='INSERT' then new.created_at=now();
+   else new.created_at=old.created_at; end if;
+ end if;
+ return new;
+end $$;
+revoke all on function private.prof_guard_created_at() from public,anon,authenticated;
+drop trigger if exists prof_guard_created_at on public.goals;
+create trigger prof_guard_created_at before insert or update on public.goals
+for each row execute function private.prof_guard_created_at();
+drop trigger if exists prof_guard_created_at on public.records;
+create trigger prof_guard_created_at before insert or update on public.records
+for each row execute function private.prof_guard_created_at();
+
+-- Prevent a standalone direct delete of a linked Proof or its SELF
+-- provenance while its source record still exists. Cascaded record
+-- deletion succeeds because checks are deferred until transaction end.
+create or replace function private.prof_assert_linked_proof_kept() returns trigger
+language plpgsql security invoker set search_path='' as $$
+declare v_record uuid;
+begin
+ if tg_table_name='proofs' then v_record=old.record_id;
+ else select p.record_id into v_record from public.proofs p where p.id=old.proof_id;
+ end if;
+ if v_record is not null and exists(select 1 from public.records r where r.id=v_record and r.type='proof' and not exists(
+   select 1 from public.proofs p join public.proof_provenance pr on pr.proof_id=p.id
+   where p.record_id=r.id and p.owner_id=r.author_id and p.visibility=r.visibility and pr.kind='self')) then
+   raise exception 'Remove the linked record rather than only its required Proof' using errcode='23514';
+ end if;
+ return null;
+end $$;
+revoke all on function private.prof_assert_linked_proof_kept() from public,anon,authenticated;
+drop trigger if exists prof_assert_linked_proof_kept on public.proofs;
+create constraint trigger prof_assert_linked_proof_kept after delete on public.proofs deferrable initially deferred
+for each row execute function private.prof_assert_linked_proof_kept();
+drop trigger if exists prof_assert_provenance_kept on public.proof_provenance;
+create constraint trigger prof_assert_provenance_kept after delete or update on public.proof_provenance deferrable initially deferred
+for each row execute function private.prof_assert_linked_proof_kept();
+
 -- Minimal first-party retention telemetry: one member/day, no body, email,
 -- IP, device identifiers or third-party SDK. Day is server-computed (KST).
 create table if not exists public.prof_beta_daily_activity (

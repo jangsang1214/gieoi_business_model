@@ -54,6 +54,20 @@ do $$ begin
  exception when check_violation then null; end;
  if exists(select 1 from public.records where id='00000000-0000-4000-8000-000000000041') then raise exception 'FAIL: rollback';end if;
 end $$;
+do $$ begin
+ begin
+  delete from public.proofs where record_id='00000000-0000-4000-8000-000000000040';
+  set constraints all immediate;
+  raise exception 'FAIL: orphaned record by deleting proof';
+ exception when check_violation then null;end;
+ begin
+  delete from public.proof_provenance where proof_id=(select id from public.proofs where record_id='00000000-0000-4000-8000-000000000040');
+  set constraints all immediate;
+  raise exception 'FAIL: removed required provenance';
+ exception when check_violation then null;end;
+ update public.records set created_at='2000-01-01' where id='00000000-0000-4000-8000-000000000040';
+ if (select created_at from public.records where id='00000000-0000-4000-8000-000000000040')<'2020-01-01' then raise exception 'FAIL: backdated metric';end if;
+end $$;
 select public.prof_mark_beta_active();
 select public.prof_mark_beta_active();
 do $$ begin if (select count(*) from public.prof_beta_daily_activity)<>1 then raise exception 'FAIL: visit not deduplicated';end if;end $$;
@@ -77,5 +91,9 @@ do $$ begin
     raise exception 'FAIL: forged record ownership';
   exception when insufficient_privilege then null;end;
 end $$;
+reset role;set role authenticated;select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+select public.prof_create_record('00000000-0000-4000-8000-000000000042','business','proof','cascade fixture','private',null,null,'[]');
+delete from public.records where id='00000000-0000-4000-8000-000000000042';
+do $$ begin if exists(select 1 from public.proofs where record_id='00000000-0000-4000-8000-000000000042') then raise exception 'FAIL: cascade delete';end if;end $$;
 reset role;
 select 'PASS: DM outsider, malformed membership, org, direction, atomic proof, activity deduplication, sharing opt-in and revocation' as result;
