@@ -1,3 +1,4 @@
+import { safeNextPath } from "@/lib/safe-next-path";
 import { LoginForm } from "@/components/login-form";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
@@ -5,13 +6,15 @@ import { LocaleSwitcher } from "@/components/locale-switcher";
 import { getLocale } from "@/lib/i18n-server";
 import { messagesFor } from "@/lib/i18n";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error: routeError } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }>  }) {
+  const { error: routeError, next } = await searchParams;
+  const candidate=safeNextPath(next);
+  const nextPath=/^\/record\/[0-9a-f-]{36}(?:#comments)?$/i.test(candidate)?candidate:"/";
   const locale = await getLocale();
   const t = messagesFor(locale).auth;
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  if (data?.claims?.sub) redirect("/");
+  if (data?.claims?.sub) redirect(nextPath);
 
   return (
     <main className="login-shell login-shell-v16">
@@ -36,7 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <h2>{t.welcome}</h2>
             <p>{t.subtitle}</p>
           </div>
-          <LoginForm locale={locale} authError={routeError === "confirm"} />
+          <LoginForm locale={locale} authError={routeError === "confirm"} nextPath={nextPath} />
         </div>
       </section>
     </main>

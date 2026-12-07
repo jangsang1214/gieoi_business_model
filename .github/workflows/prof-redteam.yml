@@ -1,0 +1,30 @@
+name: Prof isolated red-team checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture_password_only
+          POSTGRES_DB: prof_redteam_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d prof_redteam_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL fixture and security regression checks
+        env:
+          PGPASSWORD: fixture_password_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d prof_redteam_ci -v ON_ERROR_STOP=1 -f tests/sql/prof-redteam-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d prof_redteam_ci -v ON_ERROR_STOP=1 -f db/prof-beta-hardening.sql
+          psql -h 127.0.0.1 -U postgres -d prof_redteam_ci -v ON_ERROR_STOP=1 -f tests/sql/prof-redteam-check.sql
+          psql -h 127.0.0.1 -U postgres -d prof_redteam_ci -v ON_ERROR_STOP=1 -f db/prof-beta-metrics.sql

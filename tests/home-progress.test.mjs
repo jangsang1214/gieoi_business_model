@@ -4,7 +4,7 @@ import { getHomeProgress } from "../src/lib/home-progress.ts";
 
 test("new visitor has one clear next step", () => {
   assert.deepEqual(getHomeProgress({ hasDomain:false,hasGoal:false,hasRecord:false,hasFollowing:false }),
-    { stage:"interests",completed:0,total:4,percentage:0 });
+    { stage:"goal",completed:0,total:4,percentage:0 });
 });
 
 test("progress advances through goal, journey and people", () => {
@@ -21,4 +21,8 @@ test("missing earlier milestone is still the next step even if user follows some
   assert.equal(p.stage,"interests");
   assert.equal(p.completed,3);
   assert.equal(p.percentage,75);
+});
+
+test("no interests do not block a first journey",()=>{
+ assert.equal(getHomeProgress({hasDomain:false,hasGoal:true,hasRecord:false,hasFollowing:false}).stage,"journey");
 });

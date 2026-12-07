@@ -30,6 +30,7 @@ export function GoalForm({ userId }: { userId: string }) {
     const values = new FormData(event.currentTarget);
     const title = String(values.get("title") ?? "").trim();
     const domain = String(values.get("domain") ?? "");
+    const visibility = values.get("visibility") === "public" ? "public" : "private";
     if (!title || title.length > 120 || !allowedDomains.has(domain)) {
       setError("목표 제목과 분야를 확인해 주세요.");
       return;
@@ -43,7 +44,7 @@ export function GoalForm({ userId }: { userId: string }) {
         domain,
         title,
         why: nonNullFormText(values.get("why")),
-        visibility: "public",
+        visibility,
         status: "active",
       });
       if (insertError) {
@@ -62,13 +63,13 @@ export function GoalForm({ userId }: { userId: string }) {
 
   return <>
     <button type="button" className="btn primary" onClick={() => { setError(""); setOpen(true); }}>
-      Goal 추가
+      목표 추가
     </button>
     {open && <div className="overlay" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)setOpen(false);}}>
       <form className="sheet goal-v4" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="prof-goal-title">
         <div className="grab" />
         <span className="prof-v20-sheet-kicker">01 / GOAL</span>
-        <h2 id="prof-goal-title">새 Goal</h2>
+        <h2 id="prof-goal-title">새 목표</h2>
         <p className="prof-v20-goal-intro">먼저 이루고 싶은 목표 하나를 정하세요. 기록은 나중에 연결할 수 있어요.</p>
         <label className="field">어떤 목표를 이루고 싶나요?
           <input name="title" placeholder="예: 첫 제품 출시, 대회 본선 진출" maxLength={120} required disabled={busy}
@@ -92,6 +93,10 @@ export function GoalForm({ userId }: { userId: string }) {
           <textarea name="why" rows={3} maxLength={2000} disabled={busy}
             placeholder="왜 이걸 하고 싶은지 짧게 남겨도 됩니다."/>
         </label>
+        <label className="field">공개 범위
+          <select name="visibility" defaultValue="private" disabled={busy}><option value="private">나만 보기</option><option value="public">회원에게 공개</option></select>
+        </label>
+        <p className="meta">목표는 나만 보도록 시작합니다. 공개 기록에 연결할 때도 비공개 목표 내용은 다른 사람에게 표시되지 않습니다.</p>
         {error && <p role="alert" className="error notice">{error}</p>}
         <div className="row">
           <button type="button" className="btn secondary full" disabled={busy}

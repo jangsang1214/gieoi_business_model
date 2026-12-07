@@ -30,7 +30,7 @@ function friendly(message: string, locale: Locale) {
   return t.generic;
 }
 
-export function LoginForm({ locale, authError = false }: { locale: Locale; authError?: boolean }) {
+export function LoginForm({ locale, authError = false, nextPath = "/" }: { locale: Locale; authError?: boolean; nextPath?: string }) {
   const t = messagesFor(locale).auth;
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [loading, setLoading] = useState(false);
@@ -76,18 +76,18 @@ export function LoginForm({ locale, authError = false }: { locale: Locale; authE
           }
           setMsg(friendly(error.message, locale));
         } else {
-          router.replace("/");
+          router.replace(nextPath);
           router.refresh();
         }
       } else {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { display_name: name } },
+          options: { data: { display_name: name }, emailRedirectTo: new URL(`/auth/callback?next=${encodeURIComponent(nextPath)}`, window.location.origin).href },
         });
         if (error) setMsg(friendly(error.message, locale));
         else if (data.session) {
-          router.replace("/");
+          router.replace(nextPath);
           router.refresh();
         } else {
           setPendingEmail(email);
@@ -124,7 +124,7 @@ export function LoginForm({ locale, authError = false }: { locale: Locale; authE
           : "인증번호가 올바르지 않거나 만료됐어요. 최신 메일을 확인하거나 재발송해 주세요.");
       } else if (data.session) {
         setPendingEmail("");
-        router.replace("/");
+        router.replace(nextPath);
         router.refresh();
       } else {
         setOk(true);
@@ -151,7 +151,7 @@ export function LoginForm({ locale, authError = false }: { locale: Locale; authE
     setResending(true);
     setMsg("");
     try {
-      const { error } = await createClient().auth.resend({ type: "signup", email: pendingEmail });
+      const { error } = await createClient().auth.resend({ type: "signup", email: pendingEmail, options: { emailRedirectTo: new URL(`/auth/callback?next=${encodeURIComponent(nextPath)}`, window.location.origin).href } });
       if (error) {
         setOk(false);
         setMsg(friendly(error.message, locale));
@@ -251,7 +251,7 @@ export function LoginForm({ locale, authError = false }: { locale: Locale; authE
       </div>
 
       <div className="auth-switch"><Link href="/about">{locale === "en" ? "What is Prof.?" : "Prof.는 어떤 서비스인가요?"}</Link></div>
-      <p className="auth-footnote">{t.footnote}</p>
+      <p className="auth-footnote"><Link href="/beta-policy">{locale==="en"?"Closed beta data and safety notice":"비공개 베타 개인정보 및 이용 안내"}</Link></p>
     </div>
   );
 }

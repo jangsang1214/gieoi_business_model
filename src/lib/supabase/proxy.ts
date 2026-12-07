@@ -23,6 +23,12 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getClaims();
+  const {data,error}=await supabase.auth.getClaims();
+  if((error||!data?.claims?.sub)&&/^\/record\/[0-9a-f-]{36}$/i.test(request.nextUrl.pathname)) {
+    const login=new URL("/login",request.url);login.searchParams.set("next",request.nextUrl.pathname);
+    const response=NextResponse.redirect(login);
+    supabaseResponse.cookies.getAll().forEach(cookie=>response.cookies.set(cookie));
+    return response;
+  }
   return supabaseResponse;
 }

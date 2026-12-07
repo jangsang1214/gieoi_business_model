@@ -23,7 +23,7 @@ export default async function Profile() {
     supabase.from("proofs").select("*,proof_provenance(*)").eq("owner_id",userId).order("happened_at",{ascending:false}),
     supabase.from("direction_profiles").select("*").eq("user_id",userId).maybeSingle(),
     supabase.from("collaboration_proofs").select("*,teams(name)").eq("contributor_id",userId).order("created_at",{ascending:false}),
-    supabase.from("records").select("id,body,media,domain,type,occurred_at").eq("author_id",userId).order("occurred_at",{ascending:false}).limit(30),
+    supabase.from("records").select("id,body,media,domain,type,occurred_at,visibility").eq("author_id",userId).order("occurred_at",{ascending:false}).limit(30),
     supabase.from("team_members").select("team_id,role_name,status,joined_at,teams(name,domain,mission)").eq("user_id",userId).eq("status","active"),
     supabase.from("opportunity_outcomes").select("id,title,summary,proof_id,created_at,status")
       .eq("submitted_by",userId).eq("status","confirmed").order("created_at",{ascending:false}).limit(20),
@@ -42,23 +42,23 @@ export default async function Profile() {
       <div className="section-title-row"><div><span>TRAJECTORY</span><h2>지금까지의 기록</h2></div></div>
       {records?.length ? <div className="profile-record-grid-v16">{records.map((r:any)=><Link href={`/record/${r.id}`}
         className={`profile-record-card-v16 ${Array.isArray(r.media)&&r.media.length?"has-media":""}`} key={r.id}>
-        <span className="mini-label">{r.type==="proof"?"PROOF":"RECORD"} · {String(r.domain).toUpperCase()}</span>
+        <span className="mini-label">{r.type==="proof"?"PROOF":"RECORD"} · {String(r.domain).toUpperCase()} · {r.visibility==="private"?"나만 보기":r.visibility==="public"?"회원 공개":r.visibility==="team"?"팀 공개":"팔로워"}</span>
         <RecordMedia media={r.media} variant="grid"/>
         <div className="profile-record-copy-v16"><p>{r.body||"사진 기록"}</p><small>{new Date(r.occurred_at).toLocaleDateString("ko-KR")}</small></div>
       </Link>)}</div> : <div className="compact-empty">첫 기록을 남기면 이곳에 쌓여요.</div>}
     </section>},
-    {id:"goal",label:"Goal",content:<section className="discover-section profile-section">
+    {id:"goal",label:"목표",content:<section className="discover-section profile-section">
       <div className="section-title-row"><div><span>GOAL</span><h2>앞으로 이루려는 것</h2></div></div>
       {goals?.length ? <div className="profile-goal-grid">{goals.map((g:any)=><Link href={`/goal/${g.id}`} className="profile-goal" key={g.id}>
         <div className="mini-label">{String(g.domain).toUpperCase()}</div><h3>{g.title}</h3>{g.why&&<p>{g.why}</p>}
-        <div className="goal-foot"><span>{g.current_stage||g.status}</span>{g.target_date&&<span>{new Date(g.target_date).toLocaleDateString("ko-KR")}</span>}</div>
+        <div className="goal-foot"><span>{g.visibility==="private"?"나만 보기 · ":""}{g.current_stage||g.status}</span>{g.target_date&&<span>{new Date(g.target_date).toLocaleDateString("ko-KR")}</span>}</div>
       </Link>)}</div> : <div className="compact-empty">이루고 싶은 것을 Goal로 남겨보세요.</div>}
     </section>},
-    {id:"proof",label:"Proof",content:<section className="discover-section profile-section">
+    {id:"proof",label:"성과",content:<section className="discover-section profile-section">
       <div className="section-title-row"><div><span>PROOF</span><h2>남긴 결과</h2></div></div>
       {proofs?.length ? <div className="discovery-stack">{proofs.map((x:any)=><Link href={`/proof/${x.id}`} className="evidence-row profile-proof" key={x.id}>
         <div><span className="mini-label">{String(x.domain).toUpperCase()} · {new Date(x.happened_at).toLocaleDateString("ko-KR")}</span><h3>{x.title}</h3><p>{x.description}</p></div>
-        <span className="proof-level">{level(x.proof_provenance)}</span>
+        <span className="proof-level">{level(x.proof_provenance)==="SELF"?"본인 기록":level(x.proof_provenance)}</span>
       </Link>)}</div> : <div className="compact-empty">해낸 결과가 생기면 Proof로 남겨보세요.</div>}
       {outcomes?.length ? <div className="profile-opportunity-outcomes">
         <div className="section-title-row"><div><span>COLLABORATION</span><h2>함께 만든 결과 · 상호 확인</h2></div></div>
