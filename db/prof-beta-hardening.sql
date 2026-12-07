@@ -181,19 +181,68 @@ grant execute on function public.prof_create_record(uuid,public.gieoi_domain,pub
 -- evaluated after the RPC inserts its Proof and provenance. Legacy clients
 -- which insert separately MUST be retired when this migration is deployed.
 create or replace function private.prof_assert_new_proof() returns trigger
-language plpgsql security invoker set search_path='' as $
+language plpgsql security invoker set search_path='' as $$
 begin
- if new.type='proof' and exists(select 1 from public.records r where r.id=new.id)
-   and not exists(select 1 from public.proofs p join public.proof_provenance pr on pr.proof_id=p.id
-      where p.record_id=new.id and p.owner_id=new.author_id and p.visibility=new.visibility and pr.kind='self') then
+ if exists(select 1 from public.records r where r.id=new.id and r.type='proof' and not exists(
+   select 1 from public.proofs p join public.proof_provenance pr on pr.proof_id=p.id
+      where p.record_id=r.id and p.owner_id=r.author_id and p.visibility=r.visibility and pr.kind='self')) then
    raise exception 'Proof record requires companion Proof and SELF provenance' using errcode='23514';
  end if;
  return null;
-end $;
+end $$;
 revoke all on function private.prof_assert_new_proof() from public,anon,authenticated;
 drop trigger if exists prof_assert_new_proof on public.records;
-create constraint trigger prof_assert_new_proof after insert on public.records deferrable initially deferred
+create constraint trigger prof_assert_new_proof after insert or update on public.records deferrable initially deferred
 for each row execute function private.prof_assert_new_proof();
+
+-- A linked proof cannot claim another author's record, change visibility
+-- independently, or remain after a record changes its body.
+create or replace function private.prof_guard_linked_proof() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ if tg_op='UPDATE' and old.record_id is distinct from new.record_id then
+   raise exception 'Proof record link cannot be reassigned' using errcode='42501';
+ end if;
+ if new.record_id is not null and not exists(select 1 from public.records r
+   where r.id=new.record_id and r.author_id=new.owner_id and r.type='proof'
+     and r.visibility=new.visibility and r.goal_id is not distinct from new.goal_id and r.team_id is not distinct from new.team_id) then
+   raise exception 'Linked Proof must match Record ownership and scope' using errcode='42501';
+ end if;
+ return new;
+end $$;
+revoke all on function private.prof_guard_linked_proof() from public,anon,authenticated;
+drop trigger if exists prof_guard_linked_proof on public.proofs;
+create trigger prof_guard_linked_proof before insert or update on public.proofs
+for each row execute function private.prof_guard_linked_proof();
+
+create or replace function private.prof_guard_record_edit() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ if old.type is distinct from new.type then raise exception 'Record type is immutable' using errcode='42501';end if;
+ if old.body is distinct from new.body and exists(select 1 from public.proofs p join public.proof_provenance pr on pr.proof_id=p.id
+     where p.record_id=old.id and pr.verified_at is not null) then
+   raise exception 'Verified evidence cannot be edited in place' using errcode='42501';
+ end if;
+ return new;
+end $$;
+revoke all on function private.prof_guard_record_edit() from public,anon,authenticated;
+drop trigger if exists prof_guard_record_edit on public.records;
+create trigger prof_guard_record_edit before update on public.records for each row execute function private.prof_guard_record_edit();
+
+create or replace function private.prof_sync_linked_proof() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ update public.proofs p set
+   visibility=new.visibility,
+   title=case when new.body is distinct from old.body then coalesce(nullif(left(trim(new.body),80),''),'Proof') else p.title end,
+   description=case when new.body is distinct from old.body then new.body else p.description end
+ where p.record_id=new.id and p.owner_id=new.author_id;
+ return new;
+end $$;
+revoke all on function private.prof_sync_linked_proof() from public,anon,authenticated;
+drop trigger if exists prof_sync_linked_proof on public.records;
+create trigger prof_sync_linked_proof after update of body,visibility on public.records
+for each row execute function private.prof_sync_linked_proof();
 
 -- Minimal first-party retention telemetry: one member/day, no body, email,
 -- IP, device identifiers or third-party SDK. Day is server-computed (KST).
@@ -222,7 +271,7 @@ grant execute on function public.prof_mark_beta_active() to authenticated;
 -- count as activity, not independent identity/achievement verification.
 create or replace function public.prof_my_activity_signals()
 returns table(evidence_count integer,verified_evidence_count integer,active_weeks_12 integer,team_continuity_months integer)
-language sql stable security invoker set search_path='' as $
+language sql stable security invoker set search_path='' as $$
  select
    (select count(*)::int from public.proofs p where p.owner_id=auth.uid()),
    (select count(*)::int from public.proofs p where p.owner_id=auth.uid() and exists
@@ -231,7 +280,7 @@ language sql stable security invoker set search_path='' as $
       and r.created_at>=((date_trunc('week',now() at time zone 'Asia/Seoul')-interval '11 weeks') at time zone 'Asia/Seoul') and r.created_at<=now()),
    0::int
  where auth.uid() is not null
-$;
+$$;
 revoke all on function public.prof_my_activity_signals() from public,anon,authenticated;
 grant execute on function public.prof_my_activity_signals() to authenticated;
 commit;

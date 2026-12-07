@@ -19,7 +19,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d prof_redteam_ci"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: PostgreSQL fixture and security regression checks
         env:
           PGPASSWORD: fixture_password_only
