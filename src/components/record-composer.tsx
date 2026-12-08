@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { messagesFor, type Locale } from "@/lib/i18n";
+import { mayDiscardSaveAttempt } from "@/lib/save-recovery";
 
 const domains = ["business", "workout", "create", "study", "career", "lifestyle"];
 const types = ["journey", "proof"];
@@ -31,7 +32,7 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
   const [inputKey, setInputKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const pending = useRef<{ id: string; media: {path:string;type:string}[]; fingerprint:string } | null>(null);
+  const pending = useRef<{ id: string; media: {path:string;type:string}[]; fingerprint:string; ambiguous:boolean } | null>(null);
   const submitting = useRef(false);
   const domainSelected = useRef(false);
   const router = useRouter();
@@ -120,15 +121,16 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
         try {
           for (const file of files) {
             const path = `${userId}/${recordId}/${crypto.randomUUID()}.${EXT[file.type]}`;
+            // Include attempted paths even if the upload response is lost; no DB save has started yet.
+            media.push({path,type:file.type});
             const result = await supabase.storage.from("record-media").upload(path,file,{cacheControl:"3600",contentType:file.type,upsert:false});
             if (result.error) throw result.error;
-            media.push({path,type:file.type});
           }
         } catch (error) {
           if (media.length) await supabase.storage.from("record-media").remove(media.map(m=>m.path));
           throw error;
         }
-        attempt = {id:recordId,media,fingerprint};
+        attempt = {id:recordId,media,fingerprint,ambiguous:false};
         pending.current = attempt;
       }
       const { data, error } = await supabase.rpc("prof_create_record",{
@@ -138,8 +140,9 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
       if (error || data !== attempt.id) {
         // Explicit validation/authorization/constraint rejection confirms rollback on this request.
         // Unlock the draft, but retain uploads if earlier HTTP outcomes were ambiguous.
-        if (error?.code && ["22023","42501","23514","23503","PGRST202"].includes(error.code)) {
+        if (mayDiscardSaveAttempt(error?.code,attempt.ambiguous)) {
           pending.current=null;
+          if (attempt.media.length) { try { await supabase.storage.from("record-media").remove(attempt.media.map(m=>m.path)); } catch { /* orphan cleanup remains operator-reviewed */ } }
           setErr(locale==="en"?"The server rejected this save. Check the details or beta setup, then retry.":"서버가 저장을 거절했어요. 입력 내용 또는 베타 서버 설정을 확인한 후 다시 시도해 주세요.");
           return;
         }
@@ -149,6 +152,7 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
       setBody(""); setGoalId(""); setTeamId(""); setVisibility("private"); setFiles([]); setOpen(false); domainSelected.current=false;
       router.refresh();
     } catch {
+      if (pending.current) pending.current.ambiguous=true;
       setErr(locale==="en"?"Save was not confirmed. Your draft is retained; retry to check the same record.":"저장 결과를 확인하지 못했어요. 초안은 유지됩니다. 다시 시도하면 같은 기록의 저장 여부를 확인합니다.");
     } finally {
       submitting.current=false; setBusy(false);
@@ -212,7 +216,7 @@ export function RecordComposer({ userId, locale = "ko" }: { userId: string; loca
           {err && <div className="error notice" role="alert">{err}</div>}
           <div className="row composer-actions">
             <button className="btn secondary full" disabled={busy} onClick={() => setOpen(false)}>{messagesFor(locale).common.cancel}</button>
-            <button className="btn primary full" onClick={submit} disabled={busy || (!body.trim() && !files.length)}>{busy ? t.upload : messagesFor(locale).common.post}</button>
+            <button className="btn primary full" onClick={submit} disabled={busy || (!body.trim() && !files.length)}>{busy ? t.upload : pending.current ? (locale==="en"?"Retry same record":"같은 기록 다시 시도") : messagesFor(locale).common.post}</button>
           </div>
         </div>
       </div>}

@@ -151,3 +151,40 @@ delete from storage.objects where name like '%/attached.png';
 do $$ begin if exists(select 1 from storage.objects where name like '%/attached.png') then raise exception 'FAIL: cleanup after record delete';end if;end $$;
 reset role;
 select 'PASS: linked proof tampering, verified evidence fields, direct media input, exact storage visibility, referenced media protection, duplicate open request' as result;
+
+-- Fourth pass: Goal deletion must not break linked Proof integrity; direct link changes cannot diverge.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+insert into public.goals(id,owner_id,domain,title,visibility) values('00000000-0000-4000-8000-000000000060',auth.uid(),'business','disposable goal','private');
+select public.prof_create_record('00000000-0000-4000-8000-000000000061','business','proof','linked fixture','private','00000000-0000-4000-8000-000000000060',null,'[]');
+do $$ begin
+ begin
+ update public.proofs set goal_id=null where record_id='00000000-0000-4000-8000-000000000061';
+ set constraints all immediate;
+ raise exception 'FAIL: mismatched scope';
+ exception when check_violation then null;end;
+end $$;
+delete from public.goals where id='00000000-0000-4000-8000-000000000060';
+do $$ begin
+ if not exists(select 1 from public.records r join public.proofs p on p.record_id=r.id
+ where r.id='00000000-0000-4000-8000-000000000061' and r.goal_id is null and p.goal_id is null)
+ then raise exception 'FAIL: deleting Goal breaks linked Proof';end if;
+end $$;
+reset role;
+select 'PASS: direct link tampering denied and legitimate Goal removal preserves Proof' as result;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+insert into public.goals(id,owner_id,domain,title) values('00000000-0000-4000-8000-000000000062',auth.uid(),'business','private by default');
+insert into public.records(id,author_id,domain,type,body) values('00000000-0000-4000-8000-000000000063',auth.uid(),'business','journey','private by default');
+do $$ begin
+ if (select visibility from public.goals where id='00000000-0000-4000-8000-000000000062')<>'private'
+ or (select visibility from public.records where id='00000000-0000-4000-8000-000000000063')<>'private' then
+ raise exception 'FAIL: direct API privacy defaults';end if;
+ begin
+ insert into public.goals(owner_id,domain,title) values(auth.uid(),'business','   ');
+ raise exception 'FAIL: blank goal';
+ exception when invalid_parameter_value then null;end;
+end $$;
+reset role;
+select 'PASS: server private defaults and input validation' as result;

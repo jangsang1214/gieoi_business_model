@@ -207,7 +207,7 @@ begin
  if new.record_id is not null and not exists(select 1 from public.records r
    where r.id=new.record_id and r.author_id=new.owner_id and r.type='proof'
      and r.visibility=new.visibility and r.domain=new.domain and r.body=new.description
-     and new.title=coalesce(nullif(left(trim(r.body),80),''),'Proof') and r.goal_id is not distinct from new.goal_id and r.team_id is not distinct from new.team_id) then
+     and new.title=coalesce(nullif(left(trim(r.body),80),''),'Proof')) then
    raise exception 'Linked Proof must match Record ownership and scope' using errcode='42501';
  end if;
  return new;
@@ -237,6 +237,8 @@ language plpgsql security invoker set search_path='' as $$
 begin
  update public.proofs p set
    visibility=new.visibility,
+   goal_id=new.goal_id,
+   team_id=new.team_id,
    title=case when new.body is distinct from old.body then coalesce(nullif(left(trim(new.body),80),''),'Proof') else p.title end,
    description=case when new.body is distinct from old.body then new.body else p.description end
  where p.record_id=new.id and p.owner_id=new.author_id;
@@ -244,7 +246,7 @@ begin
 end $$;
 revoke all on function private.prof_sync_linked_proof() from public,anon,authenticated;
 drop trigger if exists prof_sync_linked_proof on public.records;
-create trigger prof_sync_linked_proof after update of body,visibility on public.records
+create trigger prof_sync_linked_proof after update of body,visibility,goal_id,team_id on public.records
 for each row execute function private.prof_sync_linked_proof();
 
 -- Server-owned creation timestamps; user-supplied historic occurrence time is
@@ -397,4 +399,43 @@ using (bucket_id<>'record-media' or not exists(select 1 from public.records r
 -- rather than silently discarding a real request.
 create unique index if not exists prof_deletion_one_open on public.account_deletion_requests(user_id)
 where status in ('pending','processing');
+
+-- Check the final linked scope after FK SET NULL cascades and record updates.
+-- No proof may drift to a different Goal or TEAM via a direct REST mutation.
+create or replace function private.prof_assert_linked_scope() returns trigger
+language plpgsql security invoker set search_path='' as $$
+declare v_record uuid;
+begin
+ if tg_table_name='proofs' then v_record=new.record_id;else v_record=new.id;end if;
+ if v_record is not null and exists(select 1 from public.proofs p join public.records r on r.id=p.record_id
+   where r.id=v_record and (r.goal_id is distinct from p.goal_id or r.team_id is distinct from p.team_id))
+ then raise exception 'Linked Proof scope must match its Record' using errcode='23514';end if;
+ return null;
+end $$;
+revoke all on function private.prof_assert_linked_scope() from public,anon,authenticated;
+drop trigger if exists prof_assert_linked_scope on public.proofs;
+create constraint trigger prof_assert_linked_scope after insert or update on public.proofs
+deferrable initially deferred for each row execute function private.prof_assert_linked_scope();
+drop trigger if exists prof_assert_linked_scope on public.records;
+create constraint trigger prof_assert_linked_scope after insert or update on public.records
+deferrable initially deferred for each row execute function private.prof_assert_linked_scope();
+
+-- Match UI privacy defaults even for direct API inserts.
+alter table public.goals alter column visibility set default 'private';
+alter table public.records alter column visibility set default 'private';
+alter table public.proofs alter column visibility set default 'private';
+create or replace function private.prof_guard_goal_input() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ if current_user in ('authenticated','anon') and
+ (tg_op='INSERT' or row(new.title,new.why) is distinct from row(old.title,old.why)) then
+  if length(trim(new.title))=0 or length(new.title)>120 or length(new.why)>2000 then
+    raise exception 'Invalid goal content' using errcode='22023';end if;
+ end if;
+ return new;
+end $$;
+revoke all on function private.prof_guard_goal_input() from public,anon,authenticated;
+drop trigger if exists prof_guard_goal_input on public.goals;
+create trigger prof_guard_goal_input before insert or update on public.goals
+for each row execute function private.prof_guard_goal_input();
 commit;
