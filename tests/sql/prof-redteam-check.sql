@@ -97,3 +97,57 @@ delete from public.records where id='00000000-0000-4000-8000-000000000042';
 do $$ begin if exists(select 1 from public.proofs where record_id='00000000-0000-4000-8000-000000000042') then raise exception 'FAIL: cascade delete';end if;end $$;
 reset role;
 select 'PASS: DM outsider, malformed membership, org, direction, atomic proof, activity deduplication, sharing opt-in and revocation' as result;
+
+-- Third pass: direct REST writes and storage folder privacy.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+insert into storage.objects(bucket_id,name) values
+('record-media','00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000050/attached.png'),
+('record-media','00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000050/orphan.png');
+select public.prof_create_record('00000000-0000-4000-8000-000000000050','business','proof','photo proof','public',null,null,
+'[{"path":"00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000050/attached.png","type":"image/png"}]');
+do $$ begin
+ begin
+  update public.proofs set description='forged' where record_id='00000000-0000-4000-8000-000000000050';
+  raise exception 'FAIL: direct linked proof edit';
+ exception when insufficient_privilege then null;end;
+ begin
+  insert into public.records(author_id,domain,type,body,media,visibility) values(auth.uid(),'business','journey','bad','[{"path":"wrong/path.png","type":"image/png"}]','private');
+  raise exception 'FAIL: direct invalid media';
+ exception when invalid_parameter_value then null;end;
+ delete from storage.objects where name like '%/attached.png';
+ if not exists(select 1 from storage.objects where name like '%/attached.png') then raise exception 'FAIL: referenced media deleted';end if;
+end $$;
+reset role;set role authenticated;select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+do $$ begin
+ if (select count(*) from storage.objects)<>1 or not exists(select 1 from storage.objects where name like '%/attached.png') then
+ raise exception 'FAIL: folder exposed orphan or denied attached media';end if;
+end $$;
+reset role;
+insert into public.proof_provenance(proof_id,kind,verified_at) select id,'connected',now() from public.proofs where record_id='00000000-0000-4000-8000-000000000050';
+set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+do $$ begin
+ begin
+  update public.records set media='[]' where id='00000000-0000-4000-8000-000000000050';
+  raise exception 'FAIL: verified media changed';
+ exception when insufficient_privilege then null;end;
+ begin
+  update public.proofs set happened_at='2000-01-01' where record_id='00000000-0000-4000-8000-000000000050';
+  raise exception 'FAIL: verified date changed';
+ exception when insufficient_privilege then null;end;
+end $$;
+insert into public.account_deletion_requests(user_id) values(auth.uid());
+reset role;
+update public.account_deletion_requests set status='processing' where user_id='00000000-0000-4000-8000-000000000001';
+set role authenticated;select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+do $$ begin
+ begin
+  insert into public.account_deletion_requests(user_id) values(auth.uid());
+  raise exception 'FAIL: duplicate open deletion request';
+ exception when unique_violation then null;end;
+end $$;
+delete from public.records where id='00000000-0000-4000-8000-000000000050';
+delete from storage.objects where name like '%/attached.png';
+do $$ begin if exists(select 1 from storage.objects where name like '%/attached.png') then raise exception 'FAIL: cleanup after record delete';end if;end $$;
+reset role;
+select 'PASS: linked proof tampering, verified evidence fields, direct media input, exact storage visibility, referenced media protection, duplicate open request' as result;

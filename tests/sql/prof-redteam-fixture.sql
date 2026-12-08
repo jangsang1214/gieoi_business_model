@@ -276,3 +276,43 @@ insert into auth.users(id,email_confirmed_at) values ('00000000-0000-4000-8000-0
 insert into public.profiles(id,display_name) select id,'Fixture' from auth.users;
 insert into public.teams values('00000000-0000-4000-8000-000000000099','00000000-0000-4000-8000-000000000001',true);
 insert into public.team_members(team_id,user_id,status) select '00000000-0000-4000-8000-000000000099',id,'active' from auth.users where id<>'00000000-0000-4000-8000-000000000003';
+
+-- Minimal SQL-only storage catalog/policy fixture, not the real Storage API.
+create schema storage;
+grant usage on schema storage to anon,authenticated;
+create table storage.objects(id uuid default gen_random_uuid() primary key,bucket_id text not null,name text not null,unique(bucket_id,name));
+alter table storage.objects enable row level security;
+grant select,insert,delete on storage.objects to authenticated;
+create policy fixture_upload on storage.objects for insert to authenticated with check(bucket_id='record-media' and split_part(name,'/',1)=auth.uid()::text);
+create policy fixture_read on storage.objects for select to authenticated using(bucket_id='record-media' and (split_part(name,'/',1)=auth.uid()::text or exists(select 1 from public.records r where r.author_id::text=split_part(objects.name,'/',1) and r.id::text=split_part(objects.name,'/',2))));
+create policy fixture_delete on storage.objects for delete to authenticated using(bucket_id='record-media' and split_part(name,'/',1)=auth.uid()::text);
+-- prof. account deletion request intake.
+-- This does NOT perform deletion. Human-reviewed processing is required because
+-- TEAM/opportunity/outcome rows can reference other users or be ON DELETE RESTRICT.
+-- Only an authenticated user may submit/read their own request. No client can
+-- update status or remove a request.
+create table if not exists public.account_deletion_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'pending'
+    check (status in ('pending','processing','completed','rejected')),
+  created_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+create unique index if not exists account_deletion_requests_one_pending
+  on public.account_deletion_requests(user_id)
+  where status = 'pending';
+alter table public.account_deletion_requests enable row level security;
+revoke all on public.account_deletion_requests from public, anon, authenticated;
+grant select on public.account_deletion_requests to authenticated;
+grant insert (user_id) on public.account_deletion_requests to authenticated;
+create policy account_deletion_requests_read_own
+  on public.account_deletion_requests
+  for select to authenticated
+  using (user_id = (select auth.uid()));
+create policy account_deletion_requests_request_own
+  on public.account_deletion_requests
+  for insert to authenticated
+  with check (user_id = (select auth.uid())
+              and status = 'pending'
+              and processed_at is null);

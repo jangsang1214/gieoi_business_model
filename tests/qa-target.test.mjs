@@ -4,7 +4,7 @@ import { qaTarget, PRODUCTION_REF } from "../scripts/qa-target.mjs";
 const env = {
   PROF_QA_DISPOSABLE: "YES_WRITE_DISPOSABLE_QA", PROF_QA_URL: "http://127.0.0.1:54321",
   PROF_QA_PUBLISHABLE_KEY: "sb_publishable_test", PROF_QA_EMAIL_A: "prof-qa-a@example.test",
-  PROF_QA_EMAIL_B: "prof-qa-b@example.test", PROF_QA_PASSWORD_A: "dummy-a", PROF_QA_PASSWORD_B: "dummy-b",
+  PROF_QA_EMAIL_B: "prof-qa-b@example.test", PROF_QA_EMAIL_C: "prof-qa-c@example.test", PROF_QA_PASSWORD_C: "dummy-c", PROF_QA_PASSWORD_A: "dummy-a", PROF_QA_PASSWORD_B: "dummy-b",
 };
 test("accepts exact local target and explicitly matched staging ref", () => {
   assert.equal(qaTarget(env).url, env.PROF_QA_URL);
@@ -21,6 +21,6 @@ test("refuses unsafe target, absent opt-in, elevated key and real-user or duplic
     {PROF_QA_URL:"https://example.com"}, {PROF_QA_URL:"http://127.0.0.1:54322"},
     {PROF_QA_URL:"http://127.0.0.1:54321/other"}, {PROF_QA_PUBLISHABLE_KEY:elevated},
     {PROF_QA_PUBLISHABLE_KEY:"sb_secret_test"}, {PROF_QA_EMAIL_A:"someone@example.test"},
-    {PROF_QA_EMAIL_B:env.PROF_QA_EMAIL_A},
+    {PROF_QA_EMAIL_B:env.PROF_QA_EMAIL_A}, {PROF_QA_EMAIL_C:env.PROF_QA_EMAIL_B}, {PROF_QA_PASSWORD_C:""},
   ]) assert.throws(() => qaTarget({...env,...patch}));
 });

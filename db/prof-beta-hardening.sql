@@ -15,6 +15,7 @@ begin
     return new;
   end if;
   if new.kind <> 'team' then
+    if new.team_id is not null then raise exception 'Private conversation cannot have a team' using errcode='22023'; end if;
     if cardinality(new.participant_ids) <> 2 or new.participant_ids[1] is null
        or new.participant_ids[2] is null or new.participant_ids[1] = new.participant_ids[2]
        or not (new.created_by = any(new.participant_ids)) then
@@ -205,7 +206,8 @@ begin
  end if;
  if new.record_id is not null and not exists(select 1 from public.records r
    where r.id=new.record_id and r.author_id=new.owner_id and r.type='proof'
-     and r.visibility=new.visibility and r.goal_id is not distinct from new.goal_id and r.team_id is not distinct from new.team_id) then
+     and r.visibility=new.visibility and r.domain=new.domain and r.body=new.description
+     and new.title=coalesce(nullif(left(trim(r.body),80),''),'Proof') and r.goal_id is not distinct from new.goal_id and r.team_id is not distinct from new.team_id) then
    raise exception 'Linked Proof must match Record ownership and scope' using errcode='42501';
  end if;
  return new;
@@ -218,8 +220,9 @@ for each row execute function private.prof_guard_linked_proof();
 create or replace function private.prof_guard_record_edit() returns trigger
 language plpgsql security invoker set search_path='' as $$
 begin
+ if old.domain is distinct from new.domain then raise exception 'Record domain is immutable' using errcode='42501';end if;
  if old.type is distinct from new.type then raise exception 'Record type is immutable' using errcode='42501';end if;
- if old.body is distinct from new.body and exists(select 1 from public.proofs p join public.proof_provenance pr on pr.proof_id=p.id
+ if row(old.body,old.media,old.domain,old.occurred_at) is distinct from row(new.body,new.media,new.domain,new.occurred_at) and exists(select 1 from public.proofs p join public.proof_provenance pr on pr.proof_id=p.id
      where p.record_id=old.id and pr.verified_at is not null) then
    raise exception 'Verified evidence cannot be edited in place' using errcode='42501';
  end if;
@@ -327,4 +330,71 @@ language sql stable security invoker set search_path='' as $$
 $$;
 revoke all on function public.prof_my_activity_signals() from public,anon,authenticated;
 grant execute on function public.prof_my_activity_signals() to authenticated;
+
+-- Server validation applies to direct REST writes as well as the RPC.
+create or replace function private.prof_guard_record_input() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ if current_user not in ('authenticated','anon') then return new; end if;
+ if tg_op='INSERT' or row(new.body,new.media) is distinct from row(old.body,old.media) then
+   if length(new.body)>5000 or jsonb_typeof(new.media)<>'array' then
+     raise exception 'Invalid record content' using errcode='22023';
+   end if;
+   if jsonb_array_length(new.media)>4 or (length(trim(new.body))=0 and jsonb_array_length(new.media)=0)
+   or exists(select 1 from jsonb_array_elements(new.media) x
+     where jsonb_typeof(x)<>'object' or x->>'path' is null or x->>'type' is null
+     or x->>'type' not in ('image/jpeg','image/png','image/webp','image/gif')
+     or split_part(x->>'path','/',1)<>new.author_id::text
+     or split_part(x->>'path','/',2)<>new.id::text
+     or split_part(x->>'path','/',3) !~ '^[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp|gif)$'
+     or array_length(string_to_array(x->>'path','/'),1)<>3
+     or not exists(select 1 from storage.objects o where o.bucket_id='record-media' and o.name=x->>'path'))
+   then raise exception 'Invalid or missing record media' using errcode='22023';end if;
+ end if;
+ if tg_op='INSERT' or row(new.goal_id,new.team_id,new.visibility) is distinct from row(old.goal_id,old.team_id,old.visibility) then
+  if new.visibility='team' and new.team_id is null then raise exception 'Team required' using errcode='22023';end if;
+  if new.goal_id is not null and not exists(select 1 from public.goals g where g.id=new.goal_id
+     and (g.owner_id=new.author_id or (new.team_id is not null and g.team_id=new.team_id))) then
+     raise exception 'Goal must belong to the author or linked team' using errcode='42501';end if;
+ end if;
+ return new;
+end $$;
+revoke all on function private.prof_guard_record_input() from public,anon,authenticated;
+drop trigger if exists prof_guard_record_input on public.records;
+create trigger prof_guard_record_input before insert or update on public.records
+for each row execute function private.prof_guard_record_input();
+
+-- Guard the proof itself: a verified standalone proof must not retain a badge
+-- when its content changes, and a linked proof must mirror its source.
+create or replace function private.prof_guard_verified_proof() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ if current_user in ('authenticated','anon') and
+ row(old.title,old.description,old.domain,old.happened_at,old.owner_id) is distinct from
+ row(new.title,new.description,new.domain,new.happened_at,new.owner_id) and
+ exists(select 1 from public.proof_provenance p where p.proof_id=old.id and p.verified_at is not null)
+ then raise exception 'Verified proof content is immutable' using errcode='42501';end if;
+ return new;
+end $$;
+revoke all on function private.prof_guard_verified_proof() from public,anon,authenticated;
+drop trigger if exists prof_guard_verified_proof on public.proofs;
+create trigger prof_guard_verified_proof before update on public.proofs for each row execute function private.prof_guard_verified_proof();
+
+-- A visible record does not grant access to other files in its upload folder.
+-- An author may remove an unreferenced upload (or delete the record first).
+drop policy if exists prof_record_media_exact_read on storage.objects;
+create policy prof_record_media_exact_read on storage.objects as restrictive for select to authenticated,anon
+using (bucket_id<>'record-media' or split_part(name,'/',1)=(select auth.uid())::text
+ or exists(select 1 from public.records r where r.author_id::text=split_part(objects.name,'/',1)
+ and r.id::text=split_part(objects.name,'/',2) and r.media @> jsonb_build_array(jsonb_build_object('path',objects.name))));
+drop policy if exists prof_record_media_no_referenced_delete on storage.objects;
+create policy prof_record_media_no_referenced_delete on storage.objects as restrictive for delete to authenticated,anon
+using (bucket_id<>'record-media' or not exists(select 1 from public.records r
+ where r.author_id=(select auth.uid()) and r.id::text=split_part(objects.name,'/',2)
+ and r.media @> jsonb_build_array(jsonb_build_object('path',objects.name))));
+
+-- Pending and processing both represent open requests; fail on conflicts,
+-- rather than silently discarding a real request.
+create unique index if not exists prof_deletion_one_open on public.account_deletion_requests(user_id)
+where status in ('pending','processing');
 commit;

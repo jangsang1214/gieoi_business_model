@@ -22,13 +22,13 @@ export function qaTarget(env) {
     try { anon = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).role === "anon"; } catch {}
   }
   if (!anon) throw new Error("Use a publishable/anon key, never a privileged key");
-  const accounts = ["A", "B"].map(suffix => ({
+  const accounts = ["A", "B", "C"].map(suffix => ({
     email: env["PROF_QA_EMAIL_" + suffix] || "",
     password: env["PROF_QA_PASSWORD_" + suffix] || "",
   }));
   if (accounts.some(a => !/^prof-qa-[^@]+@[^@]+$/i.test(a.email) || !a.password) ||
-      accounts[0].email.toLowerCase() === accounts[1].email.toLowerCase()) {
-    throw new Error("Two distinct pre-provisioned prof-qa-* disposable accounts are required");
+      new Set(accounts.map(a=>a.email.toLowerCase())).size !== accounts.length) {
+    throw new Error("Three distinct pre-provisioned prof-qa-* disposable accounts are required");
   }
   return { url: url.origin, key, accounts };
 }
