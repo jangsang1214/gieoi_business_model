@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { messagesFor, type Locale } from "@/lib/i18n";
 import { canResendConfirmation, isSixDigitEmailCode } from "@/lib/email-verification";
+import { validNewPassword } from "@/lib/password-policy";
 
 function friendly(message: string, locale: Locale) {
   const t = messagesFor(locale).auth;
@@ -44,6 +45,7 @@ export function LoginForm({ locale, authError = false, nextPath = "/" }: { local
   const [resending, setResending] = useState(false);
   const lastResendAt = useRef(0);
   const resendInFlight = useRef(false);
+  const verifyInFlight = useRef(false);
   const router = useRouter();
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -59,10 +61,10 @@ export function LoginForm({ locale, authError = false, nextPath = "/" }: { local
       const email = String(fd.get("email") || "").trim().toLowerCase();
       const password = String(fd.get("password") || "");
       const name = String(fd.get("name") || "").trim();
-      if (mode === "signup" && (password.length < 8 || password.length > 72)) {
+      if (mode === "signup" && !validNewPassword(password)) {
         setMsg(locale === "en"
-          ? "Choose a password between 8 and 72 characters."
-          : "계정을 만들려면 8~72자 비밀번호를 입력해 주세요.");
+          ? "Use at least 8 characters and at most 72 UTF-8 bytes."
+          : "비밀번호는 8자 이상, UTF-8 기준 72바이트 이하로 입력해 주세요.");
         return;
       }
       const supabase = createClient();
@@ -108,7 +110,8 @@ export function LoginForm({ locale, authError = false, nextPath = "/" }: { local
   }
 
   async function verifyEmailCode() {
-    if (verifying || !pendingEmail || !isSixDigitEmailCode(verificationCode)) return;
+    if (verifyInFlight.current || resendInFlight.current || !pendingEmail || !isSixDigitEmailCode(verificationCode)) return;
+    verifyInFlight.current = true;
     setVerifying(true);
     setMsg("");
     setOk(false);
@@ -135,12 +138,13 @@ export function LoginForm({ locale, authError = false, nextPath = "/" }: { local
     } catch {
       setMsg(locale === "en" ? "Connection problem. Try again." : "연결에 문제가 생겼어요. 다시 시도해 주세요.");
     } finally {
+      verifyInFlight.current = false;
       setVerifying(false);
     }
   }
 
   async function resendConfirmation() {
-    if (!pendingEmail || resendInFlight.current) return;
+    if (!pendingEmail || resendInFlight.current || verifyInFlight.current) return;
     const now = Date.now();
     if (!canResendConfirmation(lastResendAt.current, now)) {
       setOk(false);
@@ -172,6 +176,7 @@ export function LoginForm({ locale, authError = false, nextPath = "/" }: { local
   }
 
   function changeMode(next: "login" | "signup") {
+    if (submitting.current || verifyInFlight.current || resendInFlight.current) return;
     setMode(next);
     setMsg("");
     setOk(false);
@@ -189,13 +194,13 @@ export function LoginForm({ locale, authError = false, nextPath = "/" }: { local
         <label className="auth-field"><span>{locale === "en" ? "6-digit email code" : "이메일 인증번호 6자리"}</span>
           <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
             value={verificationCode} onChange={event => setVerificationCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
-            placeholder="000000" disabled={verifying}/>
+            placeholder="000000" disabled={verifying || resending}/>
         </label>
         <div className="auth-verification-actions">
-          <button type="button" className="auth-submit" disabled={verifying || verificationCode.length !== 6} onClick={verifyEmailCode}>
+          <button type="button" className="auth-submit" disabled={verifying || resending || verificationCode.length !== 6} onClick={verifyEmailCode}>
             {verifying ? (locale === "en" ? "Checking..." : "인증 중...") : (locale === "en" ? "Verify code" : "인증번호 확인")}
           </button>
-          <button type="button" className="btn secondary" disabled={resending} onClick={resendConfirmation}>
+          <button type="button" className="btn secondary" disabled={resending || verifying} onClick={resendConfirmation}>
             {resending ? (locale === "en" ? "Requesting..." : "요청 중...") : (locale === "en" ? "Resend email" : "인증 메일 재발송")}
           </button>
         </div>
@@ -245,7 +250,7 @@ export function LoginForm({ locale, authError = false, nextPath = "/" }: { local
       {mode === "login" && <div className="auth-switch"><Link href="/forgot-password">{locale === "en" ? "Forgot password?" : "비밀번호를 잊으셨나요?"}</Link></div>}
       <div className="auth-switch">
         <span>{mode === "login" ? t.questionLogin : t.questionSignup}</span>
-        <button type="button" onClick={() => changeMode(mode === "login" ? "signup" : "login")}>
+        <button type="button" disabled={loading || verifying || resending} onClick={() => changeMode(mode === "login" ? "signup" : "login")}>
           {mode === "login" ? t.join : t.login}
         </button>
       </div>

@@ -1,22 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Locale } from "@/lib/i18n";
 
 export function ForgotPasswordForm({ locale }: { locale: Locale }) {
   const en = locale === "en";
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (inFlight.current) return;
     const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
     if (!email) return;
 
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
@@ -33,6 +35,7 @@ export function ForgotPasswordForm({ locale }: { locale: Locale }) {
     } catch {
       setError(en ? "Connection problem. Try again." : "연결에 문제가 생겼습니다. 다시 시도해 주세요.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

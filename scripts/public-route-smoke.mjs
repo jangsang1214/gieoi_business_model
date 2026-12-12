@@ -101,6 +101,21 @@ try {
   assert.match(recordLogin.headers.get("location")||"",/next=/);
   console.log("PASS: beta notice, invalid share and safe login return");
 
+  for (const path of ["/auth/callback", "/auth/confirm", "/auth/confirm?type=unsupported&token_hash=fixture"]) {
+    const response = await request(path);
+    assert.ok([302,303,307,308].includes(response.status));
+    const destination = new URL(response.headers.get("location"), base);
+    assert.equal(destination.pathname, "/login");
+    assert.equal(destination.searchParams.get("error"), "confirm");
+    assert.match(response.headers.get("cache-control") || "", /no-store/);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  }
+  const reset = await request("/reset-password");
+  assert.ok([302,303,307,308].includes(reset.status), "unauthenticated reset must redirect");
+  assert.match(reset.headers.get("location") || "", /login/);
+  assert.equal((await request("/forgot-password")).status, 200);
+  console.log("PASS: anonymous auth callbacks, credential redirect privacy and reset page protection");
+
   const privateResponse = await request("/settings/privacy");
   assert.ok([302, 303, 307, 308].includes(privateResponse.status), "private settings must redirect anonymous users");
   assert.match(privateResponse.headers.get("location") || "", /login/, "private settings redirect to login");
