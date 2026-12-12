@@ -10,12 +10,13 @@ export default async function TeamPage() {
   const { supabase, userId } = await requireUser();
   const locale = await getLocale();
   const en = locale === "en";
-  const [{ data: teams }, { data: mine }, { data: td }, { data: feedback }, { data: applications }] = await Promise.all([
+  const [{ data: teams }, { data: mine }, { data: td }, { data: feedback }, { data: applications },{data:computed}] = await Promise.all([
     supabase.from("teams").select("id,name,mission,domain,current_stage,owner_id,team_members(count),team_roles(title,is_open)").eq("discoverable", true).limit(30),
     supabase.from("direction_profiles").select("*").eq("user_id", userId).maybeSingle(),
     supabase.from("team_direction_profiles").select("*"),
     supabase.from("recommendation_feedback").select("target_id,state").eq("user_id", userId).eq("target_type", "team"),
     supabase.from("team_applications").select("team_id,status,created_at").eq("applicant_id", userId).order("created_at", { ascending: false }),
+    supabase.rpc("prof_my_activity_signals"),
   ]);
 
   const tmap = new Map((td ?? []).map((x: any) => [x.team_id, x]));
@@ -29,11 +30,11 @@ export default async function TeamPage() {
       ? "Create a TEAM, recruit members, apply to join others and review applications."
       : "TEAM을 만들고 멤버를 모집하거나, 다른 TEAM에 가입 신청할 수 있습니다."}</p></div><TeamCreator userId={userId} locale={locale} /></header>
     {!visibleTeams.length ? <div className="empty"><h3>{en ? "No TEAMs yet" : "아직 TEAM이 없습니다."}</h3><p>{en ? "Create a TEAM to describe your project and recruit members." : "새 TEAM을 만들어 프로젝트 목표를 소개하고 팀원을 모집해 보세요."}</p></div> : visibleTeams.map((t: any) => {
-      const m = directionMatch(mine, tmap.get(t.id) ?? null);
+      const m = directionMatch(mine ? {...mine,evidence_count:0,verified_evidence_count:0,active_weeks_12:0,team_continuity_months:0,...(Array.isArray(computed)?computed[0]:{})}:null, tmap.get(t.id) ?? null);
       const openRoles = (t.team_roles || []).filter((r: any) => r.is_open).map((r: any) => r.title).slice(0, 3);
       return <article className="match-card" key={t.id}>
         <Link href={`/team/${t.id}`} className="match-card-link">
-          <div className="match-card-top"><div className="grow"><div className="mini-label">{String(t.domain).toUpperCase()}</div><h2>{t.name}</h2></div>{m && <span className="match-badge">{m.total}%</span>}</div>
+          <div className="match-card-top"><div className="grow"><div className="mini-label">{String(t.domain).toUpperCase()}</div><h2>{t.name}</h2></div>{m && <span className="match-badge">{m.total}% · {en?"estimate":"참고값"}</span>}</div>
           <p className="match-mission">{t.mission}</p>
           <div className="match-meta">{t.current_stage && <span>{t.current_stage}</span>}<span>{t.team_members?.[0]?.count ?? 0}명</span>{openRoles.length > 0 && <span>{openRoles.join(" · ")} 모집</span>}</div>
         </Link>

@@ -25,6 +25,7 @@ const exportSections = [
   ["notifications", "notifications", "recipient_id"],
   ["recommendation_feedback", "recommendation_feedback", "user_id"],
   ["activity_events", "activity_events", "user_id"],
+  ["home_visit_days", "prof_beta_daily_activity", "user_id"],
 ] as const;
 
 const MAX_ROWS_PER_SECTION = 1000;

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { GoalVisibilityControl } from "@/components/goal-visibility-control";
 import { RecordMedia } from "@/components/record-media";
 
 export default async function GoalDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireUser();
+  const { supabase,userId } = await requireUser();
   const { data: goal } = await supabase.from("goals").select("*").eq("id", id).maybeSingle();
   if (!goal) notFound();
 
@@ -30,6 +31,7 @@ export default async function GoalDetail({ params }: { params: Promise<{ id: str
       </div>
     </header>
 
+    {goal.owner_id===userId&&<GoalVisibilityControl id={goal.id} userId={userId} initial={goal.visibility}/>}
     <section className="discover-section">
       <div className="section-title-row"><div><span>TRAJECTORY</span><h2>이 Goal을 향한 기록</h2></div>{goal.target_date && <small>목표 {new Date(goal.target_date).toLocaleDateString("ko-KR")}</small>}</div>
       {records?.length ? <div className="trajectory-list">{records.map((r: any) => <article className="trajectory-event" key={r.id}><div className="trajectory-marker"><i className={r.type === "proof" ? "proof" : ""}/><span/></div><div className="trajectory-content"><div className="trajectory-meta">{r.type === "proof" ? "PROOF" : "기록"} · {new Date(r.occurred_at).toLocaleDateString("ko-KR")}</div><p>{r.body}</p><RecordMedia media={r.media} variant="profile"/></div></article>)}</div> : <div className="compact-empty">아직 공개된 기록이 없습니다.</div>}

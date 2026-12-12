@@ -19,18 +19,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const selectedDomain = domains.includes(params.domain as (typeof domains)[number]) ? params.domain : null;
   const followingOnly = params.feed === "following";
 
-  const [{ data: me }, { data: myGoals }, { data: memberships }, { count: myRecordCount }, { data: following }] = await Promise.all([
+  const [{ data: me }, { data: myGoals }, { data: memberships }, { count: myRecordCount }, { data: following }, { count: recentCount }] = await Promise.all([
     supabase.from("profiles").select("primary_domains").eq("id", userId).single(),
     supabase.from("goals").select("id,domain,title").eq("owner_id", userId).eq("status", "active").order("created_at",{ascending:false}).limit(24),
     supabase.from("team_members").select("team_id").eq("user_id", userId).eq("status", "active"),
     supabase.from("records").select("id",{head:true,count:"exact"}).eq("author_id",userId),
     supabase.from("follows").select("following_id").eq("follower_id",userId),
+    supabase.from("records").select("id",{head:true,count:"exact"}).eq("author_id",userId).gte("created_at",new Date(Date.now()-7*864e5).toISOString()),
   ]);
 
+  // The RPC stores one server-dated visit per member per day; analytics must not block home.
+  try { await supabase.rpc("prof_mark_beta_active"); } catch { /* metrics are best-effort */ }
   const followed = new Set<string>((following || []).map((f: any) => f.following_id));
   let recordsQuery = supabase
     .from("records")
     .select("id,body,media,visibility,domain,type,occurred_at,author_id,profiles!records_author_id_fkey(display_name,handle,avatar_url),goals(id,title,domain),teams(id,name)")
+    .neq("visibility","private")
     .order("occurred_at", { ascending: false })
     .limit(selectedDomain ? 30 : 60);
   if (selectedDomain) recordsQuery = recordsQuery.eq("domain", selectedDomain);
@@ -61,8 +65,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       <HomeMomentum locale={locale}
         progress={{hasDomain:Boolean(me?.primary_domains?.length),hasGoal:Boolean(myGoals?.length),
           hasRecord:Boolean(myRecordCount),hasFollowing:Boolean(following?.length)}}
-        currentGoalTitle={myGoals?.[0]?.title}/>
-      {Boolean(myGoals?.length) && <div className="prof-v20-create-section">
+        currentGoalTitle={myGoals?.[0]?.title} currentGoalId={myGoals?.[0]?.id} recentCount={recentCount ?? undefined}/>
+      {Boolean(myGoals?.length) && Boolean(myRecordCount) && <div className="prof-v20-create-section">
         <div className="prof-v20-section-heading">
           <div><span>JOURNEY / PROOF</span><h2>{locale==="en"?"Keep your story moving":"오늘의 과정을 남겨보세요"}</h2></div>
           <Link href="/profile?create=goal">{locale==="en"?"Add Goal":"Goal 추가"} ↗</Link>
@@ -82,9 +86,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
       {!feed.length ? (
         <div className="empty feed-empty">
-          <h3>{followingOnly ? t.home.noFollowing : t.home.noPosts}</h3>
-          <p>{followingOnly ? t.home.followingHint : t.home.noPostsHint}</p>
-          <Link href="/explore" className="inline-action">{t.home.explore} →</Link>
+          <h3>{followingOnly ? t.home.noFollowing : (locale==="en"?"Your story starts here":"아직 기록이 많지 않아요")}</h3>
+          <p>{followingOnly ? t.home.followingHint : (locale==="en"?"Keep your own progress even before others join.":"다른 사람이 없어도 내 목표와 과정을 기록할 수 있어요.")}</p>
+          <Link href={followingOnly?"/explore":"/profile"} className="inline-action">{followingOnly?t.home.explore:(locale==="en"?"My progress":"내 삶 기록")} →</Link>
         </div>
       ) : feed.map((r: any) => {
         const profileHref = r.author_id === userId ? "/profile" : `/profile/${r.author_id}`;

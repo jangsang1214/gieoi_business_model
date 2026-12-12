@@ -50,15 +50,17 @@ export default async function OpportunityPage({ searchParams }: {
     { data: mine },
     { data: profile },
     { data: feedback },
+    { data: computed },
   ] = await Promise.all([
     query,
     supabase.from("public_team_momentum").select("team_id,name,domain,proof_count_30d,continuity_months,momentum_score").order("momentum_score", { ascending: false }).limit(6),
     supabase.from("direction_profiles").select("future_tags,skill_tags,preferred_domains,stage,verified_evidence_count,team_continuity_months,active_weeks_12").eq("user_id", userId).maybeSingle(),
     supabase.from("profiles").select("primary_domains").eq("id", userId).maybeSingle(),
     supabase.from("recommendation_feedback").select("target_id,state").eq("user_id", userId).eq("target_type", "opportunity"),
+    supabase.rpc("prof_my_activity_signals"),
   ]);
 
-  const signals = { ...(mine ?? {}), preferred_domains: [...new Set([
+  const signals = { ...(mine ?? {}), verified_evidence_count:0,team_continuity_months:0,active_weeks_12:0,...(Array.isArray(computed)?computed[0]:{}), preferred_domains: [...new Set([
     ...(mine?.preferred_domains ?? []), ...(profile?.primary_domains ?? []),
   ])] };
   const states = new Map((feedback ?? []).map((item) => [item.target_id, item.state]));
@@ -137,7 +139,7 @@ export default async function OpportunityPage({ searchParams }: {
                 <h2>{item.title}</h2>
                 <div className="match-org">
                   {item.organization_name}
-                  {item.verified_organization && <span> · {t.verified}</span>}
+                  {item.verified_organization && <span> · {t.verified}</span> }
                 </div>
               </div>
             </div>

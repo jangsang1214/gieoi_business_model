@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Locale } from "@/lib/i18n";
 
-export function RecordSocialActions({ recordId, userId, initiallyLiked, initialLikes, locale, commentsAllowed = true, unavailable = false }: {
+export function RecordSocialActions({ recordId, userId, initiallyLiked, initialLikes, locale, commentsAllowed = true, unavailable = false, externalShare = false }: {
   recordId: string; userId: string; initiallyLiked: boolean; initialLikes: number;
-  locale: Locale; commentsAllowed?: boolean; unavailable?: boolean;
+  locale: Locale; commentsAllowed?: boolean; unavailable?: boolean; externalShare?: boolean;
 }) {
   const en = locale === "en";
   const [liked, setLiked] = useState(initiallyLiked);
@@ -42,7 +42,7 @@ export function RecordSocialActions({ recordId, userId, initiallyLiked, initialL
 
   async function shareRecord() {
     setCopied(false); setError("");
-    const url = new URL(`/record/${recordId}`, window.location.origin).href;
+    const url = new URL(`${externalShare?"/share":"/record"}/${recordId}`, window.location.origin).href;
     try {
       if (navigator.share) {
         await navigator.share({ title: "Prof. · Record", url });
@@ -73,7 +73,7 @@ export function RecordSocialActions({ recordId, userId, initiallyLiked, initialL
       </Link> : <Link href={`/record/${recordId}`}>{en ? "View record" : "기록 보기"}</Link>}
       <button type="button" onClick={shareRecord}>
         <span aria-hidden="true">↗</span>
-        <span>{copied ? (en ? "Link copied" : "링크 복사됨") : (en ? "Share" : "공유")}</span>
+        <span>{copied ? (en ? "Link copied" : "링크 복사됨") : (en ? (externalShare?"Share":"Member link") : (externalShare?"외부 공유":"회원 링크"))}</span>
       </button>
     </div>
     {unavailable && <span role="status" className="error">{en ? "Reactions are temporarily unavailable." : "반응을 불러오지 못했습니다."}</span>}

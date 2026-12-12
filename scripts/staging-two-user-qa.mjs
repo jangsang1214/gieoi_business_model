@@ -36,7 +36,7 @@ async function hidden(client, table, id, label) {
 try {
   const target = qaTarget(process.env);
   const make = () => createClient(target.url, target.key, {auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false}});
-  const [a,b,anon] = [make(), make(), make()];
+  const [a,b,c,anon] = [make(), make(), make(), make()];
   step = "confirmed disposable account login";
   const signIn = async (client, account) => {
     const { user } = data(await client.auth.signInWithPassword(account), "sign in");
@@ -44,9 +44,9 @@ try {
     assert.equal(user.email.toLowerCase(), account.email.toLowerCase());
     return user.id;
   };
-  const [aid,bid] = await Promise.all([signIn(a,target.accounts[0]),signIn(b,target.accounts[1])]);
-  assert.notEqual(aid,bid);
-  for (const [client,id] of [[a,aid],[b,bid]]) {
+  const [aid,bid,cid] = await Promise.all([signIn(a,target.accounts[0]),signIn(b,target.accounts[1]),signIn(c,target.accounts[2])]);
+  assert.equal(new Set([aid,bid,cid]).size,3);
+  for (const [client,id] of [[a,aid],[b,bid],[c,cid]]) {
     const p = await row(client.from("profiles").select("id,discoverable").eq("id",id).single(), "profile exists");
     assert.equal(p.discoverable,true,"prepare discoverable disposable profiles before the run");
     const requests = data(await client.from("account_deletion_requests").select("id").eq("user_id",id).in("status",["pending","processing"]), "fixture state");
@@ -61,9 +61,14 @@ try {
   await denied(b.from("goals").update({title:"unauthorized"}).eq("id",goal.id).select("id"),"other account cannot edit Goal");
   const record = await row(a.from("records").insert({id:randomUUID(),author_id:aid,domain:"business",type:"journey",body:fixture,visibility:"private",goal_id:goal.id,media:[]}).select("id").single(),"create private Journey");
   await hidden(b,"records",record.id,"private Journey hidden");
-  const proofRecord = await row(a.from("records").insert({id:randomUUID(),author_id:aid,domain:"business",type:"proof",body:fixture,visibility:"private",goal_id:goal.id,media:[]}).select("id").single(),"create Proof record");
-  const proof = await row(a.from("proofs").insert({owner_id:aid,domain:"business",title:fixture,description:fixture,record_id:proofRecord.id,goal_id:goal.id,visibility:"private"}).select("id").single(),"create Proof");
-  data(await a.from("proof_provenance").insert({proof_id:proof.id,kind:"self"}),"create self provenance");
+  const proofId = randomUUID();
+  const input = {p_id:proofId,p_domain:"business",p_type:"proof",p_body:fixture,p_visibility:"private",p_goal_id:goal.id,p_team_id:null,p_media:[]};
+  assert.equal(data(await a.rpc("prof_create_record",input),"atomic Proof save"),proofId);
+  assert.equal(data(await a.rpc("prof_create_record",input),"same ID retry"),proofId);
+  const proof = await row(a.from("proofs").select("id").eq("record_id",proofId).single(),"atomic companion Proof");
+  const invalid = await a.from("records").insert({id:randomUUID(),author_id:aid,domain:"business",type:"proof",body:fixture,visibility:"private",media:[]}).select("id");
+  assert.equal(invalid.error?.code,"23514","direct orphan Proof must fail");
+  await denied(a.from("proofs").update({description:"not the source"}).eq("id",proof.id).select("id"),"cannot change linked Proof independently");
   await visible(a,"proofs",proof.id,"owner reads Proof");
   await hidden(b,"proofs",proof.id,"private Proof hidden");
   await denied(b.from("proof_provenance").select("proof_id").eq("proof_id",proof.id),"private provenance hidden");
@@ -77,6 +82,17 @@ try {
   data(await a.storage.from("record-media").download(path),"owner download");
   const deniedMedia = await b.storage.from("record-media").download(path);
   assert.ok(deniedMedia.error && [400,403,404].includes(Number(deniedMedia.error.status || deniedMedia.error.statusCode)), "private media must be denied (not a network/server error)");
+  await row(a.from("records").update({media:[{path,type:"image/png"}]}).eq("id",record.id).select("id").single(),"attach image");
+  const orphanPath = aid + "/" + record.id + "/" + randomUUID() + ".png";
+  data(await a.storage.from("record-media").upload(orphanPath,png,{contentType:"image/png",upsert:false}),"unattached upload");
+  await row(a.from("records").update({visibility:"public"}).eq("id",record.id).select("id").single(),"publish record");
+  data(await b.storage.from("record-media").download(path),"reader downloads attached image");
+  const orphanResult = await b.storage.from("record-media").download(orphanPath);
+  assert.ok(orphanResult.error && [400,403,404].includes(Number(orphanResult.error.status || orphanResult.error.statusCode)),"unattached upload denied");
+  await row(a.from("records").update({external_share_enabled:true}).eq("id",record.id).select("id").single(),"opt in external share");
+  assert.equal(data(await anon.rpc("prof_share_excerpt",{p_id:record.id}),"public excerpt").length,1);
+  await row(a.from("records").update({visibility:"private"}).eq("id",record.id).select("id").single(),"revoke share");
+  assert.equal(data(await anon.rpc("prof_share_excerpt",{p_id:record.id}),"revoked excerpt").length,0);
   pass(step);
 
   step = "public and follower visibility";
@@ -93,6 +109,10 @@ try {
   const msg = await row(a.from("messages").insert({conversation_id:dm.id,sender_id:aid,body:fixture,message_type:"text"}).select("id").single(),"send DM");
   await visible(b,"messages",msg.id,"recipient reads DM");
   await hidden(anon,"messages",msg.id,"anonymous cannot read DM");
+  await hidden(c,"messages",msg.id,"authenticated outsider cannot read DM");
+  await denied(a.from("conversations").update({participant_ids:[aid,cid]}).eq("id",dm.id).select("id"),"creator cannot swap recipients");
+  await visible(b,"messages",msg.id,"original recipient still reads DM");
+  await hidden(c,"messages",msg.id,"outsider remains denied");
   await denied(b.from("messages").insert({conversation_id:dm.id,sender_id:aid,body:"forged",message_type:"text"}).select("id"),"recipient cannot impersonate sender");
   pass(step);
 
@@ -132,7 +152,7 @@ try {
   console.log("PASS: backend integration suite. Fixture prefix: " + fixture);
 } catch (error) {
   // Do not print API bodies, environment variables, email addresses or tokens.
-  console.error("FAIL at " + step + ". Check the disposable environment, schema and policy expectations.");
+  console.error("FAIL at " + step + ". " + (error instanceof Error ? error.message.replace(/https?:\/\/\S+|[^\s@]+@[^\s@]+/g,"[redacted]") : "Unknown error") );
   process.exitCode = 1;
 } finally {
   console.log("Disposable fixture run: " + fixture + ". Reset the isolated QA database after inspection; no automatic account deletion.");

@@ -91,6 +91,31 @@ try {
   assert.equal((await deletion(JSON.stringify({ confirmation: "REQUEST_DELETION" }))).status, 401, "anonymous deletion request denied");
   console.log("PASS: deletion request origin, body, confirmation and authentication checks");
 
+  const policy = await request("/beta-policy");
+  assert.equal(policy.status,200);
+  assert.match(await policy.text(),/정식 약관/);
+  const malformedShare=await request("/share/not-a-uuid");
+  assert.equal(malformedShare.status,404);
+  const recordLogin=await request("/record/00000000-0000-4000-8000-000000000040");
+  assert.ok([302,303,307,308].includes(recordLogin.status));
+  assert.match(recordLogin.headers.get("location")||"",/next=/);
+  console.log("PASS: beta notice, invalid share and safe login return");
+
+  for (const path of ["/auth/callback", "/auth/confirm", "/auth/confirm?type=unsupported&token_hash=fixture"]) {
+    const response = await request(path);
+    assert.ok([302,303,307,308].includes(response.status));
+    const destination = new URL(response.headers.get("location"), base);
+    assert.equal(destination.pathname, "/login");
+    assert.equal(destination.searchParams.get("error"), "confirm");
+    assert.match(response.headers.get("cache-control") || "", /no-store/);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  }
+  const reset = await request("/reset-password");
+  assert.ok([302,303,307,308].includes(reset.status), "unauthenticated reset must redirect");
+  assert.match(reset.headers.get("location") || "", /login/);
+  assert.equal((await request("/forgot-password")).status, 200);
+  console.log("PASS: anonymous auth callbacks, credential redirect privacy and reset page protection");
+
   const privateResponse = await request("/settings/privacy");
   assert.ok([302, 303, 307, 308].includes(privateResponse.status), "private settings must redirect anonymous users");
   assert.match(privateResponse.headers.get("location") || "", /login/, "private settings redirect to login");

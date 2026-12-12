@@ -1,0 +1,74 @@
+name: Prof local Auth and dependency checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Report production advisories; block high and critical
+        run: npm audit --omit=dev --audit-level=high
+  local-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      PROF_LOCAL_AUTH_QA: YES_LOCAL_ONLY
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Start clean unlinked local Supabase with test mail only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p prof-auth-local
+          cd prof-auth-local
+          npx --yes supabase@2.122.1 --version
+          npx --yes supabase@2.122.1 init --help
+          npx --yes supabase@2.122.1 init
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path('supabase/config.toml')
+          s=p.read_text()
+          s,n=re.subn(r'(?m)^enable_confirmations\s*=\s*false\s*$', 'enable_confirmations = true',s,count=1)
+          assert n==1, 'local confirmation config changed'
+          # local mail frequency only; never use these settings on production
+          s=s.replace('max_frequency = "1s"','max_frequency = "1s"')
+          s += '\n[auth.email.template.confirmation]\nsubject = "Prof local signup"\ncontent_path = "./supabase/templates/prof-signup.html"\n'
+          s += '\n[auth.email.template.recovery]\nsubject = "Prof local recovery"\ncontent_path = "./supabase/templates/prof-recovery.html"\n'
+          p.write_text(s)
+          d=pathlib.Path('supabase/templates'); d.mkdir(exist_ok=True)
+          for name in ['prof-signup.html','prof-recovery.html']:
+              (d/name).write_text('<p>PROF-OTP: {{ .Token }}</p>')
+          PY
+          npx --yes supabase@2.122.1 start --help
+          npx --yes supabase@2.122.1 start > "$RUNNER_TEMP/prof-local-start.log" 2>&1
+          npx --yes supabase@2.122.1 status --help
+          umask 077
+          npx --yes supabase@2.122.1 status -o json > "$RUNNER_TEMP/prof-local-status.json"
+      - name: Verify signup and password recovery using local Mailpit
+        run: node scripts/local-auth-mail-qa.mjs "$RUNNER_TEMP/prof-local-status.json"
+      - name: Stop isolated local stack
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/prof-auth-local" || exit 0
+          npx --yes supabase@2.122.1 stop --help
+          npx --yes supabase@2.122.1 stop >/dev/null 2>&1 || true
+          rm -f "$RUNNER_TEMP/prof-local-status.json" "$RUNNER_TEMP/prof-local-start.log"

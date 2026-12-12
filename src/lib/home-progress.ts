@@ -16,9 +16,9 @@ export type HomeProgress = {
 
 export function getHomeProgress(input: HomeProgressInput): HomeProgress {
   const completed = [input.hasDomain, input.hasGoal, input.hasRecord, input.hasFollowing].filter(Boolean).length;
-  const stage: HomeStage = !input.hasDomain ? "interests"
-    : !input.hasGoal ? "goal"
+  const stage: HomeStage = !input.hasGoal ? "goal"
     : !input.hasRecord ? "journey"
+    : !input.hasDomain ? "interests"
     : !input.hasFollowing ? "people" : "continue";
   return { stage, completed, total: 4, percentage: completed * 25 };
 }
